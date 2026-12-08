@@ -340,11 +340,44 @@ fn line_err(origin: &str, i: usize, msg: impl fmt::Display) -> Error {
 
 /// Ticket IDs from the first column of the `## Tickets` table.
 fn ticket_ids(lines: &Lines, origin: &str) -> Result<Vec<String>> {
+    Ok(ticket_rows(lines, origin)?
+        .into_iter()
+        .map(|t| t.id)
+        .collect())
+}
+
+/// A row of the `## Tickets` table: its id and its `Status` cell.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ticket {
+    pub id: String,
+    pub status: String,
+}
+
+impl Ticket {
+    /// Whether the status cell starts with `IN PROGRESS`.
+    pub fn in_progress(&self) -> bool {
+        self.status.starts_with("IN PROGRESS")
+    }
+}
+
+/// Tickets of the plan, in table order.
+pub fn tickets(text: &str, origin: &str) -> Result<Vec<Ticket>> {
+    ticket_rows(&Lines::new(text), origin)
+}
+
+/// Value of the plan's `Status:` line, if any (`APPROVED 2026-12-08 (…)`).
+pub fn plan_status(text: &str) -> Option<&str> {
+    text.lines()
+        .find_map(|l| l.strip_prefix("Status:"))
+        .map(str::trim)
+}
+
+fn ticket_rows(lines: &Lines, origin: &str) -> Result<Vec<Ticket>> {
     let start = lines
         .heading(TICKETS_HEADING)
         .ok_or_else(|| Error::Usage(format!("{origin}: no {TICKETS_HEADING} section")))?;
     let end = lines.section_end(start);
-    let mut ids = Vec::new();
+    let mut rows = Vec::new();
     let mut seen_header = false;
     for i in start + 1..end {
         let line = lines.content(i);
@@ -354,14 +387,16 @@ fn ticket_ids(lines: &Lines, origin: &str) -> Result<Vec<String>> {
             }
             continue;
         }
-        let first = cells(line).into_iter().next().unwrap_or_default();
+        let row = cells(line);
+        let first = row.first().cloned().unwrap_or_default();
         if !seen_header {
             seen_header = true;
         } else if is_ticket_id(&first) {
-            ids.push(first);
+            let status = row.last().cloned().unwrap_or_default();
+            rows.push(Ticket { id: first, status });
         }
     }
-    Ok(ids)
+    Ok(rows)
 }
 
 /// Location of the metrics table: the header line and the first data row.
