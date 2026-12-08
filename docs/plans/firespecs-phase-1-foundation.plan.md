@@ -17,7 +17,7 @@ Plans do Herdr. O plano está aguardando aprovação para implementar; este arqu
 | T1 | Base Rust, CLI e tipos de erro (F1-T1) | AC-T1.1–3 | — | agent | COMPLETE (commit 5f01c46; check/fmt/clippy ok, cargo test 8/8; ver Evidência T1) |
 | T2 | Configuração TOML tipada e init sem sobrescrever (F1-T2) | AC-T2.1–3 | T1 | agent | COMPLETE (check/fmt/clippy ok, cargo test 20/20; ver Evidência T2) |
 | T3 | Doctor e testes com fixtures (F1-T3) | AC-T3.1–3 | T2 | agent | COMPLETE (check/fmt/clippy ok, cargo test 27/27; ver Evidência T3) |
-| T4 | CI com fmt, clippy e cargo test (F1-T4) | AC-T4.1–2 | T1 | agent | IN PROGRESS |
+| T4 | CI com fmt, clippy e cargo test (F1-T4) | AC-T4.1–2 | T1 | agent | COMPLETE (CI verde no commit 6e9b261, run 48108368179; ver Evidência T4) |
 
 ## T1 · Base Rust, CLI e tipos de erro
 
@@ -67,6 +67,12 @@ Plans do Herdr. O plano está aguardando aprovação para implementar; este arqu
 
 - **AC-T4.1**: Em checkout limpo, o CI roda `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings` e `cargo test`. Falha em qualquer etapa deixa o check vermelho.
 - **AC-T4.2**: A execução não depende de credenciais de provedores de IA. Para concluir, vincular uma execução verde ao commit avaliado.
+
+### Evidência T4 (2026-12-08)
+
+- Workflow: `.github/workflows/ci.yml`, em push e pull_request, no `ubuntu-latest`. Rust stable via `rustup` (rustc 1.100.1 no runner), sem actions de terceiros além de `actions/checkout@v4`, com `permissions: contents: read`. Uma etapa por comando.
+- AC-T4.1 — ok: checkout limpo (`actions/checkout`) roda `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings` e `cargo test`, em etapas separadas. O log da run 48108368179 mostra as três etapas e `cargo test` com 27 passed, 0 failed (6 + 7 + 9 + 5). Falha vermelha verificada: o branch descartável `t4-ci-red-check` (commit `4d8e2f4`, `pub   mod cli;`) gerou a run [48108578859](https://github.com/israelguido/FireSpecs/actions/runs/48108578859) com `conclusion: failure` na etapa Format ("Diff in src/lib.rs", exit code 1). O branch foi apagado em seguida; o `master` não foi alterado.
+- AC-T4.2 — ok: o workflow não usa `secrets` nem variáveis de provedores de IA, e os testes não chamam APIs. Execução verde vinculada ao commit avaliado: run [48108368179](https://github.com/israelguido/FireSpecs/actions/runs/48108368179), `headSha 6e9b2610edfa3833a8f07fce53e8a51cdce52e66`, `conclusion: success`.
 
 ## Como usar o progresso
 
