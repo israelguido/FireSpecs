@@ -3,7 +3,8 @@
 // estimated cost, commit per ticket), plan totals, and arrows to collapse them, remembered
 // across reloads; and an approve button on AWAITING APPROVAL plans that runs
 // `firespecs plan approve` in the background after a confirmation (no terminal); and per-ticket
-// approval into the plan's execution queue (## Fila), with ↑ ↓ ✕ to reorder it or take a ticket out. Installed by herdr/install.sh.
+// approval into the plan's execution queue (## Fila), with ↑ ↓ ✕ to reorder it or take a ticket out;
+// and a trash button that runs `firespecs plan delete` (never --force) after a confirmation. Installed by herdr/install.sh.
 //
 // Plans board: the /start-planning plans (docs/plans/*.plan.md) of the shown space's repo,
 // with each Status and Tickets table, and the Herdr agents working on them. Follows the active
@@ -337,6 +338,39 @@ export function pickApproveAgent(leads, repoAgents) {
   return { error: "nenhum agente desta space no repositório" };
 }
 
+// ---- delete (firespecs plan delete, never --force) ---------------------------
+
+export const deleteArgv = (file) => ["-c", RUN_SH, "firespecs", "plan", "delete", file];
+
+// Plans the trash button can delete: local ones that still have a file in some checkout.
+export const deletable = (plan) => !plan.on && Boolean(approveTarget(plan)) && plan.local !== false;
+
+// Deleted from the panel but still on origin/HEAD, which the panel also reads: shown as such
+// until the deletion is pushed (or the file comes back).
+export const goneLocally = (plan, deleted) => Boolean(deleted?.[plan.key]) && plan.local === false;
+
+// Marks to keep: plans still listed and still without a local file.
+export function pruneDeleted(deleted, plans) {
+  const out = {};
+  for (const p of plans) if (deleted[p.key] && p.local === false) out[p.key] = true;
+  return out;
+}
+
+const DELETE_REASONS = [
+  [/it was never committed, so git could not restore it/, "nunca foi commitado, e o git não teria como recuperá-lo"],
+  [/it has uncommitted changes, which git could not restore/, "tem mudanças não commitadas, que o git não teria como recuperar"],
+  [/it is not in a git repository, so it could not be restored/, "não está num repositório git, então não teria volta"],
+  [/ticket (.+) is IN PROGRESS/, "o ticket $1 está IN PROGRESS"],
+];
+
+// firespecs' refusal to delete, in the panel's words, with the terminal command to force it.
+export function deleteRefusal(message) {
+  const m = /^(.+?): not deleted: (.+?)\. To delete it anyway, run `([^`]+)` in a terminal/.exec(message);
+  if (!m) return `Não apagado: ${message}`;
+  const reasons = m[2].split("; ").map((r) => DELETE_REASONS.reduce((s, [re, pt]) => s.replace(re, pt), r));
+  return `Não apagado: ${reasons.join("; ")}. Para apagar mesmo assim, rode no terminal: ${m[3]}`;
+}
+
 // Only local plans that wait for approval can be approved from the panel.
 export const approvable = (plan) => plan.status === "AWAITING APPROVAL" && !plan.on && Boolean(approveTarget(plan));
 
@@ -358,6 +392,7 @@ export default class Plans extends View {
     this.approveErrors = {};         // plan key -> last failure, until dismissed or retried
     this.approveNotes = {};          // plan key -> "sent to tNN", until dismissed or the plan is approved
     this.crewByPlan = new Map();     // plan key -> its crew, from the last render
+    this.deleted = JSON.parse(localStorage.getItem("deleted") ?? "{}");   // plan key -> deleted here
     this.rootCache = new Map();
     this.cwdRoot = new Map();     // agent cwd -> repo root (null: not a repo)
     this.watched = new Set();
@@ -395,6 +430,7 @@ export default class Plans extends View {
               if (!best || ahead(plan, best)) best = plan;
               if (!on && !source.startsWith("git:")) this.watch(source.slice(0, source.lastIndexOf("/")), cx);
             }
+            if (best) best.local = all.some((c) => !c.source.startsWith("git:"));
             if (best) plans.push(best.status === "ARCHIVED" ? best : mergeTickets(best, all));
           }
           plans.sort((a, b) => (ORDER[a.status] ?? 5) - (ORDER[b.status] ?? 5) || (b.date ?? "").localeCompare(a.date ?? "") || a.file.localeCompare(b.file));
@@ -403,6 +439,11 @@ export default class Plans extends View {
         repos.sort((a, b) => a.name.localeCompare(b.name));
         if (activeSpace()?.id !== spaceId) { this.again = true; return; }
         this.repos = repos; this.error = null; this.spaceName = space?.name ?? null;
+        const kept = pruneDeleted(this.deleted, repos.flatMap((r) => r.plans));
+        if (Object.keys(kept).length !== Object.keys(this.deleted).length) {
+          this.deleted = kept;
+          localStorage.setItem("deleted", JSON.stringify(kept));
+        }
       } catch (e) { this.error = String(e); }
       finally {
         this.loading = false; this.scanning = false; cx.notify();
@@ -583,6 +624,7 @@ export default class Plans extends View {
 
   statusBadge(plan, tone, t) {
     const badge = div().flex_none().px(6).py(1).rounded(4).text_size(10).font_semibold().border_1().border_color(tone).text_color(tone);
+    if (goneLocally(plan, this.deleted)) return badge.border_color(t.border).text_color(t.dim).child("APAGADO LOCALMENTE");
     if (!approvable(plan)) return badge.child(plan.status);
     if (this.approving.has(plan.key)) return badge.text_color(t.dim).child(approveMode(props()) === "agent" ? "Enviando…" : "Aprovando…");
     if (this.confirming !== plan.key) {
@@ -611,10 +653,43 @@ export default class Plans extends View {
       .child(button(`no-${key}`, "✕", t.blocked, (_e, cx) => this.cancelApproval(cx)));
   }
 
+  // `firespecs plan delete` (never --force), in the background; a refusal shows on the card.
+  runDelete(plan, cx) {
+    const target = approveTarget(plan), key = `${plan.key}#delete`;
+    this.cancelApproval(cx);
+    if (!target || this.approving.has(key)) return;
+    delete this.approveErrors[plan.key];
+    this.approving.add(key);
+    cx.notify();
+    cx.spawn(async (cx) => {
+      const r = await exec("sh", deleteArgv(target.file), { cwd: target.folder, timeout: 30000 })
+        .catch((e) => ({ code: -1, stdout: "", stderr: String(e?.message ?? e) }));
+      this.approving.delete(key);
+      if (r.code === 0) {
+        this.deleted[plan.key] = true;
+        localStorage.setItem("deleted", JSON.stringify(this.deleted));
+      } else this.approveErrors[plan.key] = deleteRefusal(approveError(r));
+      this.scan(cx);
+      cx.notify();
+    });
+  }
+
+  // The trash button, on the summary line, away from the approve badge.
+  trashButton(plan, t) {
+    const key = `${plan.key}#delete`;
+    if (!deletable(plan) || goneLocally(plan, this.deleted)) return null;
+    if (this.approving.has(key)) return div().flex_none().text_size(11).text_color(t.dim).child("Apagando…");
+    if (this.confirming === key) return this.confirmBox(key, `Apagar ${plan.slug}?`, t.blocked, t, (cx) => this.runDelete(plan, cx));
+    return div().id(`trash-${plan.key}`).flex_none().p(2).rounded(4).cursor_pointer().text_color(t.border)
+      .hover((s) => s.bg(t.hover).text_color(t.blocked))
+      .on_click((_e, cx) => { cx.stop_propagation(); this.ask(key, cx); })
+      .child(svg("mods/firespecs-plans/trash.svg").size(12));
+  }
+
   // A ticket's queue controls: "Aprovar" when it can be queued; "#n ↑ ↓ ✕" when it is queued.
   ticketControls(plan, tk, t) {
     const key = `${plan.key}#${tk.id}`;
-    if (!approveTarget(plan) || plan.on) return null;
+    if (!approveTarget(plan) || plan.on || goneLocally(plan, this.deleted)) return null;
     if (this.approving.has(key)) return div().flex_none().px(6).text_size(11).text_color(t.dim).child("…");
     if (this.confirming === `${key}#approve`)
       return this.confirmBox(`${key}#approve`, `Aprovar ${tk.id}?`, t.ansi2, t, (cx) => this.runTicket(plan, tk, "approve", null, cx));
@@ -761,6 +836,7 @@ export default class Plans extends View {
     const done = n("complete"), prog = n("progress"), total = plan.tickets.length;
     const tone = planTone(plan.status, t);
     const totals = metricsTotal(plan.tickets);
+    const trash = this.trashButton(plan, t);
     const summary = [plan.date, total ? `${done}/${total} done` : "no tickets",
       prog ? `${prog} in progress` : null, n("blocked") ? `${n("blocked")} blocked` : null].filter(Boolean).join(" · ");
     return v_flex().id(`plan-${plan.key}`).flex_none().p(10).gap(2).rounded(8).border_1().border_color(t.border)
@@ -774,7 +850,10 @@ export default class Plans extends View {
           .hover((s) => s.bg(t.hover).text_color(t.foreground))
           .on_click((_e, cx) => { cx.stop_propagation(); this.openInFiles(plan); })
           .child("↗")))
-      .child(div().pl(18).text_size(11).text_color(t.dim).truncate().child(summary))
+      .child(h_flex().pl(18).gap(6).items_center()
+        .child(div().flex_1().min_w(0).text_size(11).text_color(t.dim).truncate()
+          .child(goneLocally(plan, this.deleted) ? "apagado localmente; some do painel quando a exclusão chegar ao origin (push)" : summary))
+        .when(Boolean(trash), (el) => el.child(trash)))
       .when(Boolean(this.approveErrors[plan.key] || (plan.status === "AWAITING APPROVAL" && this.approveNotes[plan.key])), (el) => el.child(this.approveErrorLine(plan, t)))
       .when(Boolean(totals), (el) => el.child(h_flex().pl(18).pt(4).gap(4).items_center()
         .child(this.metricsArrow(`plan-mx-${plan.key}`, open && this.anyMetricsOpen(plan), t, (cx) => this.togglePlanMetrics(plan, open, cx)))

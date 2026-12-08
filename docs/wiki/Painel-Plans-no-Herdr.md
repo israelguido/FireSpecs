@@ -113,3 +113,12 @@ Um ticket na fila mostra a posição (`#1`, `#2`…) e os botões:
 - **✕** tira o ticket da fila, depois de confirmar (**Tirar T3 da fila? ✓ ✕**).
 
 A fila e os botões se atualizam sozinhos quando o plano muda. Se o comando recusar, a fila fica igual e o cartão mostra o motivo. Nada disso faz commit. A regra de como os agentes seguem a fila está no `AGENTS.md`.
+
+## Apagar um plano pelo painel
+
+Cada plano com arquivo num checkout local tem uma lixeira pequena e apagada no fim da segunda linha do cartão, longe do selo de aprovar.
+
+1. Clique na lixeira. Ela vira **Apagar <slug>? ✓ ✕**. ✕, Esc ou 5 s cancelam.
+2. O ✓ roda `firespecs plan delete <plano>` em segundo plano, sem terminal e nunca com `--force`.
+3. Se o comando recusar (plano nunca commitado, com mudanças não commitadas ou com ticket `IN PROGRESS`), nada é apagado. O cartão mostra o motivo e o comando com `--force` para rodar no terminal, se você quiser mesmo.
+4. Apagado, o arquivo some da árvore de trabalho, sem commit. Como o painel também lê o `origin/HEAD`, o plano continua aparecendo com o selo **APAGADO LOCALMENTE** até a exclusão ser commitada e chegar ao `origin` com o push. Se o arquivo voltar (`git restore`), a marca some.

@@ -41,7 +41,7 @@ mkdir -p "$home/mods"
 tmp="$dest.installing"
 rm -rf "$tmp"
 mkdir "$tmp"
-for f in main.js mod.json jsconfig.json plans.svg; do cp "$src/$f" "$tmp/$f"; done
+for f in main.js mod.json jsconfig.json plans.svg trash.svg; do cp "$src/$f" "$tmp/$f"; done
 # Keep the type file herdr generated for the editor, if any.
 [ -f "$dest/gpui-kit.d.ts" ] && cp "$dest/gpui-kit.d.ts" "$tmp/"
 rm -rf "$dest"

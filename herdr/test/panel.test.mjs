@@ -250,6 +250,52 @@ try {
     }
   });
 
+  test("trash: who can be deleted, the deleted-locally mark and refusals in Portuguese", () => {
+    const { deletable, goneLocally, pruneDeleted, deleteRefusal } = mod;
+    const plan = { key: "k", file: "x.plan.md", path: "/r/docs/plans/x.plan.md", on: null, local: true };
+    assert.equal(deletable(plan), true);
+    assert.equal(deletable({ ...plan, on: "server" }), false);
+    assert.equal(deletable({ ...plan, local: false }), false, "only on origin/HEAD: nothing to delete here");
+    assert.equal(goneLocally({ ...plan, local: false }, { k: true }), true);
+    assert.equal(goneLocally({ ...plan, local: false }, {}), false, "not deleted from the panel");
+    assert.equal(goneLocally(plan, { k: true }), false, "the file came back");
+    assert.deepEqual(pruneDeleted({ k: true, gone: true, back: true },
+      [{ key: "k", local: false }, { key: "back", local: true }]), { k: true });
+    assert.equal(deleteRefusal("docs/plans/x.plan.md: not deleted: it has uncommitted changes, which git could not restore; ticket T6 is IN PROGRESS. To delete it anyway, run `firespecs plan delete --force docs/plans/x.plan.md` in a terminal"),
+      "Não apagado: tem mudanças não commitadas, que o git não teria como recuperar; o ticket T6 está IN PROGRESS. Para apagar mesmo assim, rode no terminal: firespecs plan delete --force docs/plans/x.plan.md");
+    assert.equal(deleteRefusal("docs/plans/x.md: not a plan file"), "Não apagado: docs/plans/x.md: not a plan file");
+  });
+
+  test("the trash button runs firespecs plan delete without --force", () => {
+    const bin = join(repo, "target/debug/firespecs");
+    if (!existsSync(bin)) { console.log("skip (no target/debug/firespecs; run cargo build)"); return; }
+    const work = mkdtempSync(join(tmpdir(), "firespecs-delete-"));
+    try {
+      const env = { PATH: `${join(work, "tools")}:/usr/bin:/bin`, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null",
+        GIT_AUTHOR_NAME: "T", GIT_AUTHOR_EMAIL: "t@example.invalid", GIT_COMMITTER_NAME: "T", GIT_COMMITTER_EMAIL: "t@example.invalid" };
+      mkdirSync(join(work, "docs/plans"), { recursive: true }); mkdirSync(join(work, "tools"));
+      symlinkSync(bin, join(work, "tools/firespecs"));
+      writeFileSync(join(work, "docs/plans/a.plan.md"), PLAN);
+      writeFileSync(join(work, "docs/plans/b.plan.md"), PLAN);
+      for (const args of [["init", "-q"], ["add", "."], ["commit", "-qm", "init"]]) spawnSync("git", args, { cwd: work, env });
+      const run = (file) => {
+        const r = spawnSync("sh", mod.deleteArgv(file), { cwd: work, encoding: "utf8", env });
+        return { code: r.status, stdout: r.stdout, stderr: r.stderr };
+      };
+      assert.ok(!mod.deleteArgv("x").includes("--force"));
+      let r = run("docs/plans/a.plan.md");
+      assert.equal(r.code, 0, r.stderr);
+      assert.ok(!existsSync(join(work, "docs/plans/a.plan.md")));
+      writeFileSync(join(work, "docs/plans/b.plan.md"), PLAN + "\nedited\n");
+      r = run("docs/plans/b.plan.md");
+      assert.equal(r.code, 2);
+      assert.match(mod.deleteRefusal(mod.approveError(r)), /^Não apagado: tem mudanças não commitadas.*rode no terminal: firespecs plan delete --force docs\/plans\/b\.plan\.md$/);
+      assert.ok(existsSync(join(work, "docs/plans/b.plan.md")));
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+
   test("every plan in docs/plans parses", () => {
     for (const f of ["firespecs-phase-1-foundation", "firespecs-ticket-metrics", "firespecs-herdr-approve-button"]) {
       const p = parsePlan(readFileSync(join(repo, "docs/plans", `${f}.plan.md`), "utf8"), f);

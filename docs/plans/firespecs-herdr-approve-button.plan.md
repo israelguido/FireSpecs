@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Botão de aprovar no painel Plans
 
-Status: APPROVED 2026-12-08 (T1 a T6 completos; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4, T5 e T6 aprovados em 2026-12-08, T7 aprovado pela fila em 2026-12-08)
+Status: APPROVED 2026-12-08 (T1 a T6 completos, T7 iniciado; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4, T5 e T6 aprovados em 2026-12-08, T7 aprovado pela fila em 2026-12-08)
 Slug: `firespecs-herdr-approve-button`
 
 ## Objetivo
@@ -36,11 +36,7 @@ apertar Enter (`hc send <terminal> <texto>`).
 | T4 | Aprovação por ticket e fila de execução: `firespecs ticket approve`, `move` e `unapprove` (A-T4) | AC-T4.1–5 | T1 | agent | COMPLETE (commit 867507a, CI run 48161294130 verde; ver Evidência T4) |
 | T5 | Botão de aprovar por ticket e reordenação da fila no painel (A-T5) | AC-T5.1–4 | T2, T4 | agent | COMPLETE (commit 6212ee3, CI run 48165435390 verde; ver Evidência T5) |
 | T6 | Comando `firespecs plan delete` (A-T6) | AC-T6.1–4 | — | agent | COMPLETE (commit d8a2e13, CI run 48166744491 verde; ver Evidência T6) |
-| T7 | Botão de lixeira para apagar o plano no painel (A-T7) | AC-T7.1–4 | T2, T6 | agent | TO-DO |
-
-## Fila
-
-1. T7 — aprovado 2026-12-08
+| T7 | Botão de lixeira para apagar o plano no painel (A-T7) | AC-T7.1–4 | T2, T6 | agent | IN PROGRESS |
 
 ## T1 · `firespecs plan approve`
 
@@ -148,9 +144,9 @@ apertar Enter (`hc send <terminal> <texto>`).
 ## T7 · Botão de lixeira no painel
 
 - **AC-T7.1**: No fork `firespecs-plans`, cada plano mostra um ícone de lixeira 🗑 discreto, longe dos botões de aprovar, para evitar clique por engano. O primeiro clique troca o ícone por "Apagar <slug>? ✓ ✕"; só o ✓ executa; ✕, Esc ou 5 segundos cancelam.
-- **AC-T7.2**: Confirmado, o painel abre um terminal com `firespecs plan delete <arquivo>`, como no AC-T2.2, sem `--force`. Quando o comando recusa, nada é apagado e o terminal mostra o motivo e como fazer pelo terminal, se o usuário quiser mesmo.
+- **AC-T7.2** (revisado em 2026-12-08 a pedido do usuário: em segundo plano, sem terminal): Confirmado, o painel roda `firespecs plan delete <arquivo>` em segundo plano, como no AC-T2.2 revisado, sem `--force`. Quando o comando recusa, nada é apagado e o cartão mostra o motivo e o comando com `--force` para rodar no terminal, se o usuário quiser mesmo.
 - **AC-T7.3**: Depois da exclusão, o painel marca o plano como "apagado localmente" até a exclusão chegar ao `origin/HEAD`, em vez de mostrá-lo como se nada tivesse acontecido.
-- **AC-T7.4**: `herdr-app check` passa. Evidência por capturas (`herdr-app shot`): ícone, confirmação, terminal com a saída, recusa de plano não commitado e plano marcado como apagado.
+- **AC-T7.4** (revisado em 2026-12-08): `herdr-app check` passa. Evidência por capturas (`herdr-app shot`): ícone, confirmação, recusa de plano não commitado no cartão e plano marcado como apagado.
 
 ## Como usar o progresso
 
