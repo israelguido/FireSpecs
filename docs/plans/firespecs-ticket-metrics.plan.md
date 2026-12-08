@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Métricas por ticket
 
-Status: APPROVED 2026-12-08 (T1 a T5 completos, T6 iniciado)
+Status: COMPLETE 2026-12-08
 Slug: `firespecs-ticket-metrics`
 
 ## Objetivo
@@ -27,7 +27,7 @@ escrita e leitura de cache). Assim as métricas funcionam já agora, sem `firesp
 | T3 | Tabela de preços e estimativa em USD (M-T3) | AC-T3.1–3 | T2 | agent | COMPLETE (commit 9e6a63d, CI run 48131287199 verde; ver Evidência T3) |
 | T4 | Comandos `firespecs metrics` (M-T4) | AC-T4.1–4 | T1, T2, T3 | agent | COMPLETE (commit 34645e6, CI run 48132944693 verde; ver Evidência T4) |
 | T5 | Métricas no painel Plans com seta para recolher (M-T5) | AC-T5.1–4 | T1 | agent | COMPLETE (commit 36dc75c, CI run 48137765557 verde; ver Evidência T5) |
-| T6 | Métricas da Fase 1 como demonstração (M-T6) | AC-T6.1–2 | T4, T5 | agent | IN PROGRESS |
+| T6 | Métricas da Fase 1 como demonstração (M-T6) | AC-T6.1–2 | T4, T5 | agent | COMPLETE (commit 5ce246a, CI run 48139262143 verde; ver Evidência T6) |
 
 ## Métricas
 
@@ -132,6 +132,16 @@ escrita e leitura de cache). Assim as métricas funcionam já agora, sem `firesp
 
 - **AC-T6.1**: Com `firespecs metrics record`, os tickets T1 a T4 da Fase 1 ganham métricas a partir dos logs reais desta máquina. As janelas vêm dos horários dos pedidos e dos commits de cada ticket, e o plano registra como cada janela foi definida.
 - **AC-T6.2**: O painel Plans mostra as métricas e o total da Fase 1, com captura como evidência. Os números são estimativas: a Fase 1 foi feita numa única sessão, e as janelas são aproximadas.
+
+### Evidência T6 (2026-12-08)
+
+- Período de trabalho: 2026-12-08T19:05:42Z a 2026-12-08T19:12:15Z. O T6 não tem linha própria em `## Métricas`: medir a si mesmo exigiria outro commit depois deste. Se quiser, dá para registrar depois com `firespecs metrics record T6`.
+- AC-T6.1 — ok: `firespecs metrics record` gravou os T1 a T4 da Fase 1 a partir dos logs reais desta máquina, sem nenhum aviso de modelo sem preço. A regra das janelas é: do horário do pedido do usuário, tirado do log da sessão (só horário, sem conteúdo), até o commit que marcou o ticket como `COMPLETE`. O plano da Fase 1 ganhou a seção `## Como as métricas foram medidas`, com a janela de cada ticket e o que ela inclui. Total da Fase 1: 0h 50m 57s, 3.709.413 tokens, ~$2.15.
+- Com a mesma regra, este plano também ganhou métricas dos T1 a T5. Total: 0h 45m 28s, 30.142.042 tokens, ~$11.90. Os "períodos de trabalho" anotados nas evidências acima eram mais curtos e nem sempre chegavam ao commit (o T1 terminava às 18:05:18Z, mas o commit é das 18:12:27Z), então ficou valendo a regra única.
+- AC-T6.2 — ok: o painel mostra as métricas e o total da Fase 1 e deste plano. Captura em `docs/evidence/ticket-metrics-t6/painel-fase-1-e-metricas.png`. Os números são estimativas: a Fase 1 foi feita numa sessão só, e as janelas incluem conversa e outros passos.
+- Correção no painel encontrada durante o T6: com o cartão recolhido, o botão do Total virava a seta sem mostrar nada. Agora, nesse caso, ele abre o cartão e mostra as métricas. Teste novo em `herdr/test/panel.test.mjs`, e o usuário confirmou no Herdr.
+- Comandos: `cargo check --all-targets` → 0; `cargo fmt --all -- --check` → 0; `cargo clippy --all-targets -- -D warnings` → 0; `cargo test` → 84 passed; `node herdr/test/panel.test.mjs` → 7 passed; `herdr-app check herdr/mods/firespecs-plans` → passed.
+- CI: run [48139262143](https://github.com/israelguido/FireSpecs/actions/runs/48139262143), `headSha 5ce246ad7f79aafb5eba9a6b1ccd28bec7dc6cf3`, `conclusion: success`, com 84 testes Rust e `7 passed` no painel.
 
 ## Como usar o progresso
 
