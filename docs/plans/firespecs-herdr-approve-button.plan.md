@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Botão de aprovar no painel Plans
 
-Status: APPROVED 2026-12-08 (T1, T2 e T3 completos, T4 iniciado; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4, T5 e T6 aprovados em 2026-12-08, T7 aguarda aprovação)
+Status: APPROVED 2026-12-08 (T1 a T4 completos; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4, T5 e T6 aprovados em 2026-12-08, T7 aguarda aprovação)
 Slug: `firespecs-herdr-approve-button`
 
 ## Objetivo
@@ -33,7 +33,7 @@ apertar Enter (`hc send <terminal> <texto>`).
 | T1 | Comando `firespecs plan approve` (A-T1) | AC-T1.1–3 | — | agent | COMPLETE (commit e9b16eb, CI run 48140811521 verde; ver Evidência T1) |
 | T2 | Botão de aprovar com confirmação no painel (A-T2) | AC-T2.1–4 | T1 | agent | COMPLETE (commit e232178, CI run 48147889404 verde; ver Evidência T2) |
 | T3 | Modo "enviar ao agente" (A-T3) | AC-T3.1–3 | T2 | agent | COMPLETE (commit ec2dcf9, CI run 48153895559 verde; ver Evidência T3) |
-| T4 | Aprovação por ticket e fila de execução: `firespecs ticket approve`, `move` e `unapprove` (A-T4) | AC-T4.1–5 | T1 | agent | IN PROGRESS |
+| T4 | Aprovação por ticket e fila de execução: `firespecs ticket approve`, `move` e `unapprove` (A-T4) | AC-T4.1–5 | T1 | agent | COMPLETE (commit 867507a, CI run 48161294130 verde; ver Evidência T4) |
 | T5 | Botão de aprovar por ticket e reordenação da fila no painel (A-T5) | AC-T5.1–4 | T2, T4 | agent | TO-DO |
 | T6 | Comando `firespecs plan delete` (A-T6) | AC-T6.1–4 | — | agent | TO-DO |
 | T7 | Botão de lixeira para apagar o plano no painel (A-T7) | AC-T7.1–4 | T2, T6 | agent | TO-DO |
@@ -95,6 +95,17 @@ apertar Enter (`hc send <terminal> <texto>`).
 - **AC-T4.3**: `firespecs ticket move <plano> <T#> --to <posição>` muda a posição do ticket na fila e renumera as linhas. `firespecs ticket unapprove <plano> <T#>` tira o ticket da fila. A ordem respeita a coluna `Blocked by`: um ticket não pode ficar à frente de um bloqueador que ainda não está `COMPLETE`. Quando isso acontece, o comando retorna 2 e diz qual é o bloqueador. Para inverter uma dependência de verdade, o caminho é mudar o `Blocked by` no plano, com aprovação.
 - **AC-T4.4**: O `AGENTS.md` ganha a regra da fila. Ticket na fila conta como ticket atribuído. O agente começa só o primeiro da fila cujas dependências estão `COMPLETE`, e nenhum outro. Ao começar, o ticket sai da fila e passa a `IN PROGRESS` na tabela. Sem fila, vale a atribuição por mensagem, como hoje. O painel Plans original continua lendo planos com a seção `## Fila`.
 - **AC-T4.5**: Testes com planos temporários cobrem aprovar, aprovar de novo, plano não aprovado, ticket inexistente ou já iniciado, mover para cima e para baixo, mover à frente de um bloqueador (recusado), remover, CRLF e convivência com `## Métricas`.
+
+### Evidência T4 (2026-12-08)
+
+- Janela: do pedido do usuário (2026-12-08T21:02:18Z, conferido no log) ao commit `867507a` (21:05:53Z).
+- AC-T4.1 — ok: `src/queue.rs` (`approve`, `write`). A seção `## Fila` é criada logo depois de `## Tickets`, com linhas `1. T3 — aprovado 2026-12-08`. O resto do arquivo é comparado byte a byte, a escrita é atômica (`fsutil::write_atomic`) e o comando não faz commit (avisa "not committed"). Fila vazia remove a seção e devolve o arquivo original. As Métricas, criadas antes ou depois, ficam depois da Fila (`insert_section` em `plan_metrics.rs` pula a `## Fila`).
+- AC-T4.2 — ok: plano que não é `APPROVED`, ticket inexistente e ticket `IN PROGRESS` ou `COMPLETE` → 2 com o motivo. `TO-DO` e `BLOCKED` entram. Aprovar de novo → 0 e "already in the queue at position N; nothing changed".
+- AC-T4.3 — ok: `move --to` renumera; posição fora da fila → 2. `unapprove` tira da fila (fora da fila → 0 sem mudança). Ninguém passa à frente de um bloqueador que não está `COMPLETE`: "T4 cannot come before T2: T4 is blocked by T2, which is TO-DO…" → 2. Detalhe necessário para manter essa regra: aprovar um bloqueador que chega depois do seu dependente o põe logo antes dele, e não no fim. O leitor da tabela agora guarda o `Blocked by` (`Ticket::blocked_by`).
+- AC-T4.4 — ok: regra da fila no `AGENTS.md` (seção "Escopo e ordem de execução"). Os dois painéis leem um plano com `## Fila` igual ao mesmo plano sem ela (título, status e tickets): o fork pelo teste "a ## Fila section … does not change what the panel reads", e o `plans` original numa comparação feita numa cópia do próprio plano, com a fila gerada pelo binário ("plans (original) same tickets and status with ## Fila (7 tickets, APPROVED)").
+- AC-T4.5 — ok: 11 testes em `tests/queue.rs` (aprovar, aprovar de novo, recusas, mover para cima e para baixo, passar à frente de um bloqueador, remover, CRLF, convivência com `## Métricas`, plano que termina na tabela, linha inválida na Fila e o binário de ponta a ponta).
+- Comandos: `cargo fmt --all -- --check` → 0; `cargo clippy --all-targets -- -D warnings` → 0; `cargo test` → 103 passed, 0 failed; `node herdr/test/panel.test.mjs` → 12 passed.
+- CI: run [48161294130](https://github.com/israelguido/FireSpecs/actions/runs/48161294130), `headSha 867507afc65fa07ae9870b6eaad59df040e79408`, `conclusion: success`, 103 testes Rust e `12 passed` no painel.
 
 ## T5 · Botão de aprovar por ticket no painel
 
