@@ -46,7 +46,7 @@ apertar Enter (`hc send <terminal> <texto>`).
 
 ### Evidência T1 (2026-12-08, rustc/cargo 1.98.1)
 
-- Janela: do pedido do usuário (2026-12-08T19:18:30Z) ao commit `e9b16eb` (19:20:03Z).
+- Janela: do pedido do usuário (2026-12-08T19:18:25Z, conferido no log) ao commit `e9b16eb` (19:20:03Z).
 - AC-T1.1 — ok: `src/plan.rs` (`approve_text`, `approve`). Só a primeira linha que começa com `Status:` muda, mantendo o seu final de linha; o resto do arquivo é comparado byte a byte em `approves_only_the_status_line` e `crlf_endings_are_kept`. A escrita é atômica (`fsutil::write_atomic`, agora usada também pelas métricas), e o teste confere que não sobra arquivo temporário. O comando não faz commit e avisa isso na saída. A data é a local (`date +%Y-%m-%d`), com UTC se o `date` falhar.
 - AC-T1.2 — ok: plano já `APPROVED` → 0, com "already approved" e o arquivo intacto (até o horário de modificação): `already_approved_exits_0_and_changes_nothing`. `COMPLETE`, `ARCHIVED` e plano sem `Status:` → 2 com o motivo: `other_statuses_or_no_status_exit_2_unchanged`. Arquivo fora de `docs/plans/`, sem `.plan.md`, com `../` ou por link simbólico que aponta para fora → 2 sem tocar no alvo: `files_outside_docs_plans_or_without_the_suffix_exit_2` e `symlink_pointing_outside_docs_plans_exits_2`.
 - AC-T1.3 — ok: 8 testes em `tests/plan.rs`, todos com planos temporários (aprovação, já aprovado, status inválido, CRLF, arquivo inexistente, caminhos recusados e a data recebida).
