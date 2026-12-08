@@ -3,6 +3,7 @@
 
 pub mod cli;
 pub mod config;
+pub mod doctor;
 pub mod error;
 pub mod init;
 
@@ -25,6 +26,6 @@ pub fn run(command: Command, root: &Path) -> Result<()> {
             }
             Ok(())
         }
-        Command::Doctor => Err(Error::NotImplemented("doctor")),
+        Command::Doctor => doctor::run(root, doctor::current_path().as_deref()),
     }
 }

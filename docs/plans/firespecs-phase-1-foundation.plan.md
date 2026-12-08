@@ -1,6 +1,6 @@
 # Plan: FireSpecs Fase 1 — Foundation
 
-Status: APPROVED 2026-12-08 (T1 e T2 autorizados)
+Status: APPROVED 2026-12-08 (T1, T2 e T3 autorizados)
 Slug: `firespecs-phase-1-foundation`
 
 ## Objetivo
@@ -16,7 +16,7 @@ Plans do Herdr. O plano está aguardando aprovação para implementar; este arqu
 | --- | --- | --- | --- | --- | --- |
 | T1 | Base Rust, CLI e tipos de erro (F1-T1) | AC-T1.1–3 | — | agent | COMPLETE (commit 5f01c46; check/fmt/clippy ok, cargo test 8/8; ver Evidência T1) |
 | T2 | Configuração TOML tipada e init sem sobrescrever (F1-T2) | AC-T2.1–3 | T1 | agent | COMPLETE (check/fmt/clippy ok, cargo test 20/20; ver Evidência T2) |
-| T3 | Doctor e testes com fixtures (F1-T3) | AC-T3.1–3 | T2 | agent | TO-DO |
+| T3 | Doctor e testes com fixtures (F1-T3) | AC-T3.1–3 | T2 | agent | COMPLETE (check/fmt/clippy ok, cargo test 27/27; ver Evidência T3) |
 | T4 | CI com fmt, clippy e cargo test (F1-T4) | AC-T4.1–2 | T1 | agent | TO-DO |
 
 ## T1 · Base Rust, CLI e tipos de erro
@@ -53,6 +53,15 @@ Plans do Herdr. O plano está aguardando aprovação para implementar; este arqu
 - **AC-T3.1**: `firespecs doctor` informa separadamente o resultado das checagens de diretório de trabalho, Git, worktree limpa ou explicitamente isolada, executável e versão do engine, credenciais quando aplicáveis e disponibilidade do comando de testes.
 - **AC-T3.2**: Pré-requisito obrigatório ausente retorna 3 e aponta o que corrigir. O engine mock não exige credenciais externas. O diagnóstico não mostra segredos e não executa a suíte de testes do projeto.
 - **AC-T3.3**: A suíte usa repositórios temporários e executáveis simulados para cobrir ambiente válido, dependência ausente e worktree suja. Nenhum teste chama APIs de IA ou depende de conta paga.
+
+### Evidência T3 (2026-12-08, rustc/cargo 1.98.1, git 2.56.1)
+
+- Decisão: sem spec para "explicitamente isolada", o usuário aprovou em 2026-12-08 que alterações pendentes só são aceitas numa worktree vinculada (`git worktree add`). Com alterações no checkout principal, o resultado é 3.
+- AC-T3.1 — ok: `firespecs doctor` imprime uma linha por checagem (`[ok  ]`, `[warn]`, `[FAIL]`, `[skip]`): `working directory` (diretório e `firespecs.toml`), `git` (executável e versão), `worktree` (repositório, limpa ou isolada), `engine` (mock embutido e versão), `credentials` (não exigidas no mock) e `test command` (executável localizado no PATH, sem rodar).
+- AC-T3.2 — ok: pré-requisito ausente → exit 3, com uma linha `fix:` (ex.: "fix: install Git and make sure `git` is on PATH"). Config inválida → exit 2. O mock não lê credenciais. Os testes colocam `ANTHROPIC_API_KEY`/`OPENAI_API_KEY` falsas no ambiente e verificam que não aparecem na saída. O runner simulado cria um arquivo-marcador se executado, e os testes verificam que ele nunca é criado.
+- AC-T3.3 — ok: `tests/doctor.rs` (9 testes) usa repositório temporário, PATH isolado com `git` por symlink e runner `fake-tests` simulado, ambiente limpo (`env_clear`, `GIT_CONFIG_GLOBAL=/dev/null`). Cenários: ambiente válido, git ausente, comando de teste obrigatório ausente, comando opcional ausente (warn, exit 0), worktree suja no checkout principal (3), worktree vinculada suja (isolada, exit 0), fora de repositório (3), sem config (3, sugere `firespecs init`) e config inválida (2). Nenhuma chamada de rede ou API.
+- Comandos: `cargo check --all-targets` → 0; `cargo fmt --all -- --check` → 0; `cargo clippy --all-targets -- -D warnings` → 0; `cargo test` → 27 passed, 0 failed (cli 6, config 7, doctor 9, init 5).
+- Limitação conhecida: o programa de `tests.command` é a primeira palavra separada por espaço; caminhos com espaços ou aspas não são interpretados. Os testes de doctor só rodam em Unix (`#![cfg(unix)]`).
 
 ## T4 · CI
 

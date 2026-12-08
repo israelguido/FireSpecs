@@ -50,17 +50,6 @@ fn missing_subcommand_exits_2() {
 }
 
 #[test]
-fn unimplemented_doctor_does_not_report_success() {
-    let out = firespecs(&["doctor"]);
-    assert_eq!(out.status.code(), Some(1));
-    assert!(
-        stderr(&out).contains("not implemented"),
-        "stderr: {}",
-        stderr(&out)
-    );
-}
-
-#[test]
 fn exit_code_contract_values() {
     assert_eq!(ExitCode::Success.code(), 0);
     assert_eq!(ExitCode::Failure.code(), 1);
@@ -77,12 +66,4 @@ fn errors_map_to_contract_codes() {
     assert_eq!(Error::NotImplemented("init").exit_code(), ExitCode::Failure);
     let io = std::io::Error::other("disk");
     assert_eq!(Error::from(io).exit_code(), ExitCode::Failure);
-}
-
-#[test]
-fn run_dispatch_reports_not_implemented() {
-    let root = std::env::temp_dir();
-    let err = firespecs::run(firespecs::Command::Doctor, &root).unwrap_err();
-    assert!(matches!(err, Error::NotImplemented("doctor")));
-    assert_eq!(err.exit_code(), ExitCode::Failure);
 }
