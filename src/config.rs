@@ -23,6 +23,7 @@ pub struct Config {
     pub engine: EngineConfig,
     pub tests: TestsConfig,
     pub git: GitConfig,
+    pub metrics: MetricsConfig,
 }
 
 /// `[project]` section.
@@ -85,6 +86,16 @@ impl Default for TestsConfig {
 pub struct GitConfig {
     /// Commit automatically after a step. Off by default.
     pub auto_commit: bool,
+}
+
+/// `[metrics]` section.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct MetricsConfig {
+    /// Extra Claude Code configuration directories to read session logs from,
+    /// besides `CLAUDE_CONFIG_DIR` (or `~/.claude`). `~` expands to the home
+    /// directory.
+    pub claude_dirs: Vec<String>,
 }
 
 impl Config {

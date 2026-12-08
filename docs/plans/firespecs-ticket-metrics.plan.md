@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Métricas por ticket
 
-Status: APPROVED 2026-12-08 (T1 completo)
+Status: APPROVED 2026-12-08 (T1 completo, T2 iniciado)
 Slug: `firespecs-ticket-metrics`
 
 ## Objetivo
@@ -23,7 +23,7 @@ escrita e leitura de cache). Assim as métricas funcionam já agora, sem `firesp
 | # | What it delivers | Satisfies | Blocked by | Owner | Status |
 | --- | --- | --- | --- | --- | --- |
 | T1 | Seção `## Métricas` no plano: leitura e escrita (M-T1) | AC-T1.1–3 | — | agent | COMPLETE (commit 183c0b4, CI run 48127422454 verde; ver Evidência T1) |
-| T2 | Coleta de tokens dos logs do Claude Code (M-T2) | AC-T2.1–4 | — | agent | TO-DO |
+| T2 | Coleta de tokens dos logs do Claude Code (M-T2) | AC-T2.1–4 | — | agent | IN PROGRESS |
 | T3 | Tabela de preços e estimativa em USD (M-T3) | AC-T3.1–3 | T2 | agent | TO-DO |
 | T4 | Comandos `firespecs metrics` (M-T4) | AC-T4.1–4 | T1, T2, T3 | agent | TO-DO |
 | T5 | Métricas no painel Plans com seta para recolher (M-T5) | AC-T5.1–4 | T1 | agent | TO-DO |

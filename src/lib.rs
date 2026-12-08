@@ -7,6 +7,7 @@ pub mod doctor;
 pub mod error;
 pub mod init;
 pub mod plan_metrics;
+pub mod usage;
 
 use std::path::Path;
 
