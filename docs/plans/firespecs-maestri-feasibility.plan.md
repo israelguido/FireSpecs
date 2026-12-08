@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Viabilidade no Maestri
 
-Status: APPROVED 2026-12-08 (nenhum ticket iniciado)
+Status: AWAITING APPROVAL 2026-12-08 (aprovação retirada a pedido do usuário; nenhum ticket iniciado)
 Slug: `firespecs-maestri-feasibility`
 
 ## Objetivo

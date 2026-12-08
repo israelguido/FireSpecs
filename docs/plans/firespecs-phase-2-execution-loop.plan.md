@@ -1,6 +1,6 @@
 # Plan: FireSpecs Fase 2 — Loop de execução com engine mock
 
-Status: APPROVED 2026-12-08 (nenhum ticket iniciado)
+Status: AWAITING APPROVAL 2026-12-08 (aprovação retirada a pedido do usuário; nenhum ticket iniciado)
 Slug: `firespecs-phase-2-execution-loop`
 
 ## Objetivo
