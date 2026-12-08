@@ -36,6 +36,7 @@ pub fn run(command: Command, root: &Path) -> Result<()> {
         Command::Doctor => doctor::run(root, doctor::current_path().as_deref()),
         Command::Metrics(cmd) => metrics::run(cmd, root, &metrics::Env::from_process()),
         Command::Plan(PlanCommand::Approve { file }) => plan::run_approve(root, &file),
+        Command::Plan(PlanCommand::Delete { file, force }) => plan::run_delete(root, &file, force),
         Command::Ticket(cmd) => match cmd {
             TicketCommand::Approve { file, ticket } => {
                 queue::run(root, &file, &ticket, queue::Action::Approve)

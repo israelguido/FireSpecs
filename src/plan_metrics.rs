@@ -362,6 +362,15 @@ pub fn tickets(text: &str, origin: &str) -> Result<Vec<Ticket>> {
     ticket_rows(&Lines::new(text), origin)
 }
 
+/// The plan's slug, from its `Slug: \`…\`` line.
+pub fn plan_slug(text: &str) -> Option<String> {
+    text.lines().find_map(|l| {
+        let v = l.strip_prefix("Slug:")?.trim();
+        let v = v.strip_prefix('`')?.split('`').next()?;
+        (!v.is_empty()).then(|| v.to_owned())
+    })
+}
+
 /// Value of the plan's `Status:` line, if any (`APPROVED 2026-12-08 (…)`).
 pub fn plan_status(text: &str) -> Option<&str> {
     text.lines()

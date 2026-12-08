@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Botão de aprovar no painel Plans
 
-Status: APPROVED 2026-12-08 (T1 a T5 completos; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4, T5 e T6 aprovados em 2026-12-08, T7 aguarda aprovação)
+Status: APPROVED 2026-12-08 (T1 a T5 completos, T6 iniciado; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4, T5 e T6 aprovados em 2026-12-08, T7 aprovado pela fila em 2026-12-08)
 Slug: `firespecs-herdr-approve-button`
 
 ## Objetivo
@@ -35,8 +35,12 @@ apertar Enter (`hc send <terminal> <texto>`).
 | T3 | Modo "enviar ao agente" (A-T3) | AC-T3.1–3 | T2 | agent | COMPLETE (commit ec2dcf9, CI run 48153895559 verde; ver Evidência T3) |
 | T4 | Aprovação por ticket e fila de execução: `firespecs ticket approve`, `move` e `unapprove` (A-T4) | AC-T4.1–5 | T1 | agent | COMPLETE (commit 867507a, CI run 48161294130 verde; ver Evidência T4) |
 | T5 | Botão de aprovar por ticket e reordenação da fila no painel (A-T5) | AC-T5.1–4 | T2, T4 | agent | COMPLETE (commit 6212ee3, CI run 48165435390 verde; ver Evidência T5) |
-| T6 | Comando `firespecs plan delete` (A-T6) | AC-T6.1–4 | — | agent | TO-DO |
+| T6 | Comando `firespecs plan delete` (A-T6) | AC-T6.1–4 | — | agent | IN PROGRESS |
 | T7 | Botão de lixeira para apagar o plano no painel (A-T7) | AC-T7.1–4 | T2, T6 | agent | TO-DO |
+
+## Fila
+
+1. T7 — aprovado 2026-12-08
 
 ## T1 · `firespecs plan approve`
 

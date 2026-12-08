@@ -69,6 +69,16 @@ pub enum PlanCommand {
         /// Plan file, e.g. docs/plans/my-feature.plan.md.
         file: PathBuf,
     },
+    /// Delete a plan file from the working tree. Refuses when git could not
+    /// restore it or a ticket is IN PROGRESS, unless --force. Does not commit.
+    Delete {
+        /// Plan file, e.g. docs/plans/my-feature.plan.md.
+        file: PathBuf,
+        /// Delete even when git could not restore the file or a ticket is
+        /// IN PROGRESS. Only for a person at a terminal.
+        #[arg(long)]
+        force: bool,
+    },
 }
 
 /// `firespecs metrics` subcommands.
