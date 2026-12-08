@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Botão de aprovar no painel Plans
 
-Status: APPROVED 2026-12-08 (T1 e T2 completos, T3 iniciado; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4, T5 e T6 aprovados em 2026-12-08, T7 aguarda aprovação)
+Status: APPROVED 2026-12-08 (T1, T2 e T3 completos; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4, T5 e T6 aprovados em 2026-12-08, T7 aguarda aprovação)
 Slug: `firespecs-herdr-approve-button`
 
 ## Objetivo
@@ -32,7 +32,7 @@ apertar Enter (`hc send <terminal> <texto>`).
 | --- | --- | --- | --- | --- | --- |
 | T1 | Comando `firespecs plan approve` (A-T1) | AC-T1.1–3 | — | agent | COMPLETE (commit e9b16eb, CI run 48140811521 verde; ver Evidência T1) |
 | T2 | Botão de aprovar com confirmação no painel (A-T2) | AC-T2.1–4 | T1 | agent | COMPLETE (commit e232178, CI run 48147889404 verde; ver Evidência T2) |
-| T3 | Modo "enviar ao agente" (A-T3) | AC-T3.1–3 | T2 | agent | IN PROGRESS |
+| T3 | Modo "enviar ao agente" (A-T3) | AC-T3.1–3 | T2 | agent | COMPLETE (commit ec2dcf9, CI run 48153895559 verde; ver Evidência T3) |
 | T4 | Aprovação por ticket e fila de execução: `firespecs ticket approve`, `move` e `unapprove` (A-T4) | AC-T4.1–5 | T1 | agent | TO-DO |
 | T5 | Botão de aprovar por ticket e reordenação da fila no painel (A-T5) | AC-T5.1–4 | T2, T4 | agent | TO-DO |
 | T6 | Comando `firespecs plan delete` (A-T6) | AC-T6.1–4 | — | agent | TO-DO |
@@ -77,6 +77,16 @@ apertar Enter (`hc send <terminal> <texto>`).
 - **AC-T3.1** (valores ajustados em 2026-12-08, porque o T2 deixou de abrir terminal): Uma opção do mod (`approve_target`: `background`, padrão, ou `agent`) faz o botão, em vez de aprovar em segundo plano, enviar a mensagem `aprova o plano <slug>` ao agente da space com `hc send`, para o agente aprovar, fazer commit e push seguindo o `AGENTS.md`.
 - **AC-T3.2**: O agente de destino é o líder do plano (o pai dos workers ligados a ele) ou, sem líder, o único agente da space no repositório. Com zero ou mais de um candidato, o botão não envia nada e mostra o motivo no painel.
 - **AC-T3.3**: Evidência por captura da mensagem chegando ao terminal do agente e do selo mudando depois. Nada é enviado sem a confirmação do AC-T2.1.
+
+### Evidência T3 (2026-12-08)
+
+- Janela: do pedido do usuário (2026-12-08T20:01:58Z, conferido no log) ao commit `ec2dcf9` (20:27:01Z).
+- AC-T3.1 — ok: `approveMode`, `approveMessage` e `sendApproval` em `herdr/mods/firespecs-plans/main.js`. A prop `approve_target` (`background` por padrão, ou `agent`) é gravada no layout por `herdr/install.sh --approve-target`, testado numa cópia do layout: muda só essa prop e recusa outros valores com 2. Os valores mudaram de `terminal` para `background` porque o T2 deixou de abrir terminal. Depois do teste, o painel voltou a `background`.
+- AC-T3.2 — ok: `pickApproveAgent` escolhe o líder do plano ou, sem líder, o único agente de nível superior da space cujo diretório fica no checkout do plano. Só contam terminais que informam status, então shells comuns ficam de fora. Com zero ou mais de um candidato, não envia e mostra o motivo; os 5 casos estão no teste "agent mode is opt-in…".
+- AC-T3.3 — ok: com o modo agente ligado, o usuário confirmou no selo da demo `zz-demo-aprovar`. O cartão mostrou "Enviado a t29: …" ([1-enviado-ao-agente.png](../evidence/ticket-approve-t3/1-enviado-ao-agente.png)) e a mensagem chegou ao terminal do agente (esta sessão) às 20:26:18Z ([2-mensagem-no-terminal-do-agente.png](../evidence/ticket-approve-t3/2-mensagem-no-terminal-do-agente.png), [4-tela-inteira.png](../evidence/ticket-approve-t3/4-tela-inteira.png)). O agente rodou `firespecs plan approve` e o selo mudou ([3-aprovado-pelo-agente.png](../evidence/ticket-approve-t3/3-aprovado-pelo-agente.png)). Por ser um plano temporário, a demo não teve commit e foi apagada. O envio passa pela mesma confirmação do AC-T2.1.
+- Achado no teste: uma primeira tentativa falhou porque o agente estava com uma pergunta aberta, e o `hc send` não digita num diálogo. O painel não enviou nada e mostrou o erro, que vinha como JSON cru. Agora `approveError` transforma o JSON do `hc` numa linha legível (com teste). A wiki explica esse caso.
+- Comandos: `cargo fmt --all -- --check` → 0; `cargo clippy --all-targets -- -D warnings` → 0; `cargo test` → 92 passed; `node herdr/test/panel.test.mjs` → 11 passed; `herdr-app check` → passed.
+- CI: run [48153895559](https://github.com/israelguido/FireSpecs/actions/runs/48153895559), `headSha ec2dcf9dd5bfa72d8eb2afe072dbfcc5380ff973`, `conclusion: success`, 92 testes Rust e `11 passed` no painel.
 
 ## T4 · Aprovação por ticket e fila de execução
 
