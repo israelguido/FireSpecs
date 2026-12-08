@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Botão de aprovar no painel Plans
 
-Status: APPROVED 2026-12-08 (nenhum ticket iniciado; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4 aprovado em 2026-12-08, T5 a T7 aguardam aprovação)
+Status: APPROVED 2026-12-08 (nenhum ticket iniciado; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4, T5 e T6 aprovados em 2026-12-08, T7 aguarda aprovação)
 Slug: `firespecs-herdr-approve-button`
 
 ## Objetivo
