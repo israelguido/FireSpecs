@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Métricas por ticket
 
-Status: APPROVED 2026-12-08 (T1 e T2 completos, T3 iniciado)
+Status: APPROVED 2026-12-08 (T1, T2 e T3 completos)
 Slug: `firespecs-ticket-metrics`
 
 ## Objetivo
@@ -24,7 +24,7 @@ escrita e leitura de cache). Assim as métricas funcionam já agora, sem `firesp
 | --- | --- | --- | --- | --- | --- |
 | T1 | Seção `## Métricas` no plano: leitura e escrita (M-T1) | AC-T1.1–3 | — | agent | COMPLETE (commit 183c0b4, CI run 48127422454 verde; ver Evidência T1) |
 | T2 | Coleta de tokens dos logs do Claude Code (M-T2) | AC-T2.1–4 | — | agent | COMPLETE (commit bec59c2, CI run 48129255562 verde; ver Evidência T2) |
-| T3 | Tabela de preços e estimativa em USD (M-T3) | AC-T3.1–3 | T2 | agent | IN PROGRESS |
+| T3 | Tabela de preços e estimativa em USD (M-T3) | AC-T3.1–3 | T2 | agent | COMPLETE (commit 9e6a63d, CI run 48131287199 verde; ver Evidência T3) |
 | T4 | Comandos `firespecs metrics` (M-T4) | AC-T4.1–4 | T1, T2, T3 | agent | TO-DO |
 | T5 | Métricas no painel Plans com seta para recolher (M-T5) | AC-T5.1–4 | T1 | agent | TO-DO |
 | T6 | Métricas da Fase 1 como demonstração (M-T6) | AC-T6.1–2 | T4, T5 | agent | TO-DO |
@@ -67,6 +67,18 @@ escrita e leitura de cache). Assim as métricas funcionam já agora, sem `firesp
 - **AC-T3.1**: O `firespecs.toml` aceita `[pricing."<modelo>"]` com preços em USD por milhão de tokens para entrada, saída, escrita de cache 5 min, escrita de cache 1 h e leitura de cache. Os valores padrão vêm da página oficial de preços, conferida na data da implementação; a data e o link ficam registrados no código e na evidência.
 - **AC-T3.2**: O custo é a soma por modelo de tokens × preço. Modelo sem preço gera custo `?` e um aviso com o nome do modelo, sem derrubar o comando. A saída e o plano chamam o valor de estimativa (`~$`), porque planos por assinatura não cobram por token.
 - **AC-T3.3**: Testes cobrem um modelo, vários modelos, cache 5 min e 1 h, modelo sem preço e arredondamento para centavos.
+
+### Evidência T3 (2026-12-08, rustc/cargo 1.98.1)
+
+- Período de trabalho: 2026-12-08T18:28:29Z a 2026-12-08T18:31:45Z (para o T6).
+- Fonte dos preços: página oficial <https://platform.claude.com/docs/en/about-claude/pricing>, conferida em 2026-12-08. Data e link estão em `src/pricing.rs` (`PRICING_CHECKED`, `PRICING_SOURCE`). Exemplo: Claude Opus 5.5 custa $4 de entrada, $20 de saída, $5 de escrita 5 min, $8 de escrita 1 h e $0,20 de leitura por milhão.
+- AC-T3.1 — ok: `[pricing."<modelo>"]` (`config::ModelPrice`, com os cinco preços obrigatórios e `deny_unknown_fields`) substitui o preço embutido do modelo ou acrescenta um modelo novo. Os preços ficam em micro-dólares inteiros (`config::Price`), então a conta é exata. Testes: `config_pricing_overrides_and_adds_models`, `config_pricing_rejects_bad_tables` (campo faltando, campo desconhecido, preço negativo, texto) e `built_in_prices_match_the_official_page`. A tabela embutida tem 17 modelos atuais. Um nome com data (`claude-haiku-4-5-20251001`) cai no nome sem data.
+- AC-T3.2 — ok: `pricing::estimate` soma, por modelo, tokens × preço de cada tipo e arredonda para o centavo uma única vez, no total. Modelo com tokens e sem preço → `Cost::Unknown` (`?`), e `Estimate::warnings()` dá uma linha por modelo, com nome e a tabela a acrescentar. Nada falha; a impressão do aviso entra no comando do T4. Modelo sem tokens (`<synthetic>`) não exige preço. O valor sai como `~$`.
+- Limites da estimativa, documentados em `src/pricing.rs`: não aplica fast mode, inferência só nos EUA, Batch API nem o preço maior do Haiku 5.5 para prompts acima de 100 mil tokens. Planos por assinatura não cobram por token.
+- AC-T3.3 — ok: 13 testes em `tests/pricing.rs`: um modelo, vários modelos, cache 5 min, 1 h e leitura, modelo sem preço, arredondamento (1.249 tokens → 0¢, 1.250 → 1¢, arredondamento no total e não por parte) e contagens grandes sem overflow.
+- Conferência com dados reais (só contagens, sem gravar nada): na janela do T2, o resultado foi `claude-opus-5-5`, com 16 de entrada, 15.906 de saída, 16.795 de escrita 1 h e 2.004.044 de leitura, ~$0.85. A conta à mão bate: 0,31812 + 0,13436 + 0,40081 + 0,00006 = 0,85335.
+- Comandos: `cargo check --all-targets` → 0; `cargo fmt --all -- --check` → 0; `cargo clippy --all-targets -- -D warnings` → 0; `cargo test` → 70 passed, 0 failed (cli 6, config 7, doctor 9, init 5, plan_metrics 16, pricing 13, usage 14).
+- CI: run [48131287199](https://github.com/israelguido/FireSpecs/actions/runs/48131287199), `headSha 9e6a63db98f9a7257f441b9de46ab8275fcb73e6`, `conclusion: success`, mesmos 70 testes no log.
 
 ## T4 · Comandos `firespecs metrics`
 
