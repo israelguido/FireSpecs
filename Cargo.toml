@@ -3,6 +3,9 @@ name = "firespecs"
 version = "0.1.0"
 edition = "2021"
 description = "Spec-driven work runner with evidence tracking"
+license = "MIT"
+repository = "https://github.com/israelguido/FireSpecs"
+readme = "README.md"
 publish = false
 
 [lib]
