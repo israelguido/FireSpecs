@@ -2,6 +2,8 @@
 
 O painel Plans é um mod do Herdr que mostra os planos de `docs/plans/*.plan.md` do repositório da space ativa: status, barra de progresso, tickets e os agentes trabalhando neles. O FireSpecs escreve os planos nesse formato; o painel só lê.
 
+> **FireSpecs:** este repositório tem a própria versão do painel, `herdr/mods/firespecs-plans`, que também mostra as métricas de cada ticket (veja [Métricas no painel](#métricas-no-painel)). Para instalar: `herdr/install.sh` (veja abaixo).
+>
 > **Nesta máquina (2026-12-08):** o mod está instalado no layout `mine-plans`, uma cópia do layout `mine` com o painel Plans e um botão **Plans** na barra de abas (mod `sheet-tabs-plans`). Para voltar ao layout anterior: `herdr-app do layout.switch --name mine`. A origem do mod, [FBisca/herdr-app-mods](https://github.com/FBisca/herdr-app-mods/tree/main/plans), foi arquivada em 2026-11-12; os passos abaixo vêm da [receita do mod](https://github.com/FBisca/herdr-app-mods/blob/main/plans/RECIPE.md).
 
 ## Instalar
@@ -47,3 +49,26 @@ O painel acha o branch padrão por `origin/HEAD`. Este repositório usa `master`
 ```bash
 git remote set-head origin --auto
 ```
+
+## Métricas no painel
+
+O FireSpecs tem uma versão do mod Plans em `herdr/mods/firespecs-plans`. É uma cópia do mod `plans`, que lê a seção `## Métricas` gravada por `firespecs metrics`.
+
+```bash
+herdr/install.sh              # layout padrão: mine-plans
+herdr/install.sh outro-layout # outro layout com o painel Plans
+herdr-app do layout.switch --name mine-plans
+```
+
+O script copia o mod para `~/.config/herdr-app/mods/firespecs-plans`, troca `"mod": "plans"` por `"mod": "firespecs-plans"` no layout e roda `herdr-app check`. Antes de mexer no layout, ele salva uma cópia em `<layout>.json.bak-firespecs`. Rodar de novo só atualiza o mod. Para voltar ao painel original, restaure a cópia de segurança.
+
+No painel:
+
+- O cartão do plano mostra uma linha **Total** com tempo, tokens e custo em pílulas.
+- Cada ticket com métricas tem um botão ▸/▾ ao lado do ID que mostra ou esconde a sua linha de pílulas: tempo, tokens, custo e, por último, o commit.
+- O botão do Total recolhe as métricas de todos os tickets do plano quando alguma está à mostra, e mostra todas quando estão recolhidas.
+- Tempo e tokens aparecem arredondados (`2m`, `1h 02m`, `850k`, `1,2M`); o plano guarda os valores exatos. O custo é estimativa (`~$`).
+- As métricas começam abertas. O que você abre ou fecha fica salvo e volta igual depois de recarregar.
+- Tickets sem métricas não têm botão.
+
+A lógica do painel tem testes que rodam sem o Herdr: `node herdr/test/panel.test.mjs` (também roda no CI).
