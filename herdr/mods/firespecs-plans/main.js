@@ -2,7 +2,8 @@
 // is also this repository's owner. Changes: the `## Métricas` section of each plan (time, tokens,
 // estimated cost, commit per ticket), plan totals, and arrows to collapse them, remembered
 // across reloads; and an approve button on AWAITING APPROVAL plans that runs
-// `firespecs plan approve` in the background after a confirmation (no terminal). Installed by herdr/install.sh.
+// `firespecs plan approve` in the background after a confirmation (no terminal); and per-ticket
+// approval into the plan's execution queue (## Fila), with ↑ ↓ ✕ to reorder it or take a ticket out. Installed by herdr/install.sh.
 //
 // Plans board: the /start-planning plans (docs/plans/*.plan.md) of the shown space's repo,
 // with each Status and Tickets table, and the Herdr agents working on them. Follows the active
@@ -138,6 +139,7 @@ export function parsePlan(text, file) {
     status: st?.[1] ?? "NO STATUS", statusDate: st?.[2] ?? null,
     date: /^(\d{4}-\d{2}-\d{2})/.exec(file)?.[1] ?? null,
     slug: /Slug:\s*`([^`]+)`/.exec(text)?.[1] ?? file.replace(/^\d{4}-\d{2}-\d{2}-|\.plan\.md$/g, ""),
+    queue: parseQueue(lines),
   };
 }
 
@@ -234,9 +236,10 @@ const CONFIRM_MS = 5000;
 const CONFIRM_ARM_MS = 600;
 export const confirmArmed = (shownAt, now, clickCount) => clickCount <= 1 && now - shownAt >= CONFIRM_ARM_MS;
 
-// Runs in the background (no terminal), in the plan's checkout; the plan path is "$1", data and
-// never code. firespecs comes from PATH, else the newest of the checkout's release and debug builds.
-export const APPROVE_SH = `bin=
+// Runs firespecs in the background (no terminal), in the plan's checkout, with "$@" as its
+// arguments: data, never code. firespecs comes from PATH, else the newest of the checkout's
+// release and debug builds.
+export const RUN_SH = `bin=
 if command -v firespecs >/dev/null 2>&1; then bin=firespecs
 else
   for b in target/release/firespecs target/debug/firespecs; do
@@ -247,10 +250,53 @@ if [ -z "$bin" ]; then
   echo "firespecs not found on PATH: install it with cargo install --path ." >&2
   exit 127
 fi
-exec "$bin" plan approve "$1"`;
+exec "$bin" "$@"`;
 
 // The argv exec() gets for approving `file` (relative to the checkout).
-export const approveArgv = (file) => ["-c", APPROVE_SH, "firespecs-approve", file];
+export const approveArgv = (file) => ["-c", RUN_SH, "firespecs", "plan", "approve", file];
+
+// The argv for `firespecs ticket <action> <file> <id> [--to <n>]`.
+export const ticketArgv = (action, file, id, to) =>
+  ["-c", RUN_SH, "firespecs", "ticket", action, file, id, ...(to ? ["--to", String(to)] : [])];
+
+// The plan's execution queue (## Fila, written by `firespecs ticket`): ticket ids in order.
+export function parseQueue(lines) {
+  const start = lines.findIndex((l) => /^##\s+Fila\s*$/i.test(l.replace(/\r$/, "")));
+  if (start < 0) return [];
+  const out = [];
+  for (let i = start + 1; i < lines.length && !/^##\s/.test(lines[i]); i++) {
+    const m = /^\s*\d+\.\s+(T\d+)\b/.exec(lines[i]);
+    if (m && !out.includes(m[1])) out.push(m[1]);
+  }
+  return out;
+}
+
+// A ticket the panel can queue: TO-DO or BLOCKED, not queued yet, in a local APPROVED plan.
+export const queueable = (plan, tk) => plan.status === "APPROVED" && !plan.on && Boolean(approveTarget(plan))
+  && /^(TO-?DO|BLOCKED)$/.test(tk.label) && !(plan.queue ?? []).includes(tk.id);
+
+// Where a queued ticket stands and which moves it has: no ↑ at the top, no ↓ at the bottom.
+// A move that would put a ticket before a blocker that isn't COMPLETE comes with the reason
+// (upBlocked / downBlocked), so the panel never offers it.
+export function queueSpot(queue, id, tickets = []) {
+  const i = queue.indexOf(id);
+  if (i < 0) return null;
+  const tk = (k) => tickets.find((x) => x.id === k);
+  const needs = (a, b) => (tk(a)?.blockedBy.match(/T\d+/g) ?? []).includes(b) && tk(b)?.state !== "complete";
+  const why = (a, b) => `${a} depende de ${b}, que ainda não está COMPLETE; ${b} precisa vir antes`;
+  const up = i > 0, down = i < queue.length - 1;
+  return {
+    pos: i + 1, up, down,
+    upBlocked: up && needs(id, queue[i - 1]) ? why(id, queue[i - 1]) : null,
+    downBlocked: down && needs(queue[i + 1], id) ? why(queue[i + 1], id) : null,
+  };
+}
+
+// firespecs' refusal of a move, in the panel's words.
+export function queueRefusal(message) {
+  const m = /^(T\d+) cannot come before (T\d+): \S+ is blocked by \S+, which is ([^.]+)\./.exec(message);
+  return m ? `${m[1]} depende de ${m[2]} (${m[3]}); ${m[2]} precisa vir antes` : message;
+}
 
 // One short line for the card when approving failed: the command's own message, without the
 // "error: invalid usage or configuration: " prefix firespecs puts on it.
@@ -440,12 +486,13 @@ export default class Plans extends View {
 
   // -- approval --
 
-  askApproval(plan, cx) {
+  // Show the "… ✓ ✕" confirmation for `key` (a plan, or plan#ticket#action); one at a time.
+  ask(key, cx) {
     this.confirmTask?.cancel();
-    this.confirming = plan.key;
+    this.confirming = key;
     this.confirmShownAt = Date.now();
     this.confirmKeys.focus();
-    this.confirmTask = cx.timer.after(CONFIRM_MS, (cx) => { if (this.confirming === plan.key) this.cancelApproval(cx); });
+    this.confirmTask = cx.timer.after(CONFIRM_MS, (cx) => { if (this.confirming === key) this.cancelApproval(cx); });
     cx.notify();
   }
 
@@ -483,7 +530,25 @@ export default class Plans extends View {
       const r = await exec("sh", approveArgv(target.file), { cwd: target.folder, timeout: 30000 })
         .catch((e) => ({ code: -1, stdout: "", stderr: String(e?.message ?? e) }));
       this.approving.delete(plan.key);
-      if (r.code !== 0) this.approveErrors[plan.key] = approveError(r);
+      if (r.code !== 0) this.approveErrors[plan.key] = `Não aprovado: ${approveError(r)}`;
+      this.scan(cx);
+      cx.notify();
+    });
+  }
+
+  // `firespecs ticket <action>` on one ticket, in the background; a refusal shows on the card.
+  runTicket(plan, tk, action, to, cx) {
+    const target = approveTarget(plan), key = `${plan.key}#${tk.id}`;
+    this.cancelApproval(cx);
+    if (!target || this.approving.has(key)) return;
+    delete this.approveErrors[plan.key];
+    this.approving.add(key);
+    cx.notify();
+    cx.spawn(async (cx) => {
+      const r = await exec("sh", ticketArgv(action, target.file, tk.id, to), { cwd: target.folder, timeout: 30000 })
+        .catch((e) => ({ code: -1, stdout: "", stderr: String(e?.message ?? e) }));
+      this.approving.delete(key);
+      if (r.code !== 0) this.approveErrors[plan.key] = `Fila não mudou: ${queueRefusal(approveError(r))}`;
       this.scan(cx);
       cx.notify();
     });
@@ -491,14 +556,14 @@ export default class Plans extends View {
 
   sendApproval(plan, target, cx) {
     const pick = pickApproveAgent(...Object.values(this.approveCandidates(plan, target.folder)));
-    if (pick.error) { this.approveErrors[plan.key] = pick.error; cx.notify(); return; }
+    if (pick.error) { this.approveErrors[plan.key] = `Não aprovado: ${pick.error}`; cx.notify(); return; }
     this.approving.add(plan.key);
     cx.notify();
     cx.spawn(async (cx) => {
       const r = await hc(["send", pick.address, approveMessage(plan)])
         .catch((e) => ({ code: -1, stdout: "", stderr: String(e?.message ?? e) }));
       this.approving.delete(plan.key);
-      if (r.code !== 0) this.approveErrors[plan.key] = `envio a ${pick.address} falhou: ${approveError(r)}`;
+      if (r.code !== 0) this.approveErrors[plan.key] = `Não aprovado: envio a ${pick.address} falhou: ${approveError(r)}`;
       else this.approveNotes[plan.key] = `Enviado a ${pick.address}: "${approveMessage(plan)}". O agente aprova, faz commit e push.`;
       cx.notify();
     });
@@ -509,7 +574,7 @@ export default class Plans extends View {
     const note = plan.status === "AWAITING APPROVAL" ? this.approveNotes[plan.key] : null;
     if (!error && !note) return null;
     return h_flex().id(`approve-err-${plan.key}`).pl(18).pt(4).gap(6).items_center().text_size(11)
-      .child(div().flex_1().min_w(0).truncate().text_color(error ? t.blocked : t.dim).child(error ? `Não aprovado: ${error}` : note))
+      .child(div().flex_1().min_w(0).whitespace_normal().text_color(error ? t.blocked : t.dim).child(error ?? note))
       .child(div().id(`approve-err-x-${plan.key}`).flex_none().px(4).rounded(4).cursor_pointer().text_color(t.dim)
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
         .on_click((_e, cx) => { cx.stop_propagation(); delete this.approveErrors[plan.key]; delete this.approveNotes[plan.key]; cx.notify(); })
@@ -522,23 +587,61 @@ export default class Plans extends View {
     if (this.approving.has(plan.key)) return badge.text_color(t.dim).child(approveMode(props()) === "agent" ? "Enviando…" : "Aprovando…");
     if (this.confirming !== plan.key) {
       return badge.id(`approve-${plan.key}`).cursor_pointer().hover((s) => s.bg(t.hover))
-        .on_click((_e, cx) => { cx.stop_propagation(); this.askApproval(plan, cx); })
+        .on_click((_e, cx) => { cx.stop_propagation(); this.ask(plan.key, cx); })
         .child(plan.status);
     }
+    return this.confirmBox(plan.key, "Aprovar?", tone, t, (cx) => this.approve(plan, cx));
+  }
+
+  // "<question> ✓ ✕": ✓ runs onYes (not on a double click or right after showing); ✕ and Esc cancel.
+  confirmBox(key, question, tone, t, onYes) {
     const button = (id, label, color, onClick) => div().id(id).flex_none().px(6).rounded(4).cursor_pointer()
       .text_color(color).font_semibold().hover((s) => s.bg(t.hover))
       .on_click((e, cx) => { cx.stop_propagation(); onClick(e, cx); })
       .child(label);
-    return h_flex().id(`approve-ask-${plan.key}`).flex_none().gap(2).px(4).py(1).rounded(4).items_center()
+    return h_flex().id(`ask-${key}`).flex_none().gap(2).px(4).py(1).rounded(4).items_center()
       .text_size(11).border_1().border_color(tone).text_color(t.foreground)
       .track_focus(this.confirmKeys)
       .on_key_down((e, cx) => { if (e.key === "escape") { cx.stop_propagation(); this.cancelApproval(cx); } })
       .on_click((_e, cx) => cx.stop_propagation())
-      .child(div().px(2).child("Aprovar?"))
-      .child(button(`approve-yes-${plan.key}`, "✓", t.ansi2, (e, cx) => {
-        if (confirmArmed(this.confirmShownAt, Date.now(), e.click_count)) this.approve(plan, cx);
+      .child(div().px(2).child(question))
+      .child(button(`yes-${key}`, "✓", t.ansi2, (e, cx) => {
+        if (confirmArmed(this.confirmShownAt, Date.now(), e.click_count)) onYes(cx);
       }))
-      .child(button(`approve-no-${plan.key}`, "✕", t.blocked, (_e, cx) => this.cancelApproval(cx)));
+      .child(button(`no-${key}`, "✕", t.blocked, (_e, cx) => this.cancelApproval(cx)));
+  }
+
+  // A ticket's queue controls: "Aprovar" when it can be queued; "#n ↑ ↓ ✕" when it is queued.
+  ticketControls(plan, tk, t) {
+    const key = `${plan.key}#${tk.id}`;
+    if (!approveTarget(plan) || plan.on) return null;
+    if (this.approving.has(key)) return div().flex_none().px(6).text_size(11).text_color(t.dim).child("…");
+    if (this.confirming === `${key}#approve`)
+      return this.confirmBox(`${key}#approve`, `Aprovar ${tk.id}?`, t.ansi2, t, (cx) => this.runTicket(plan, tk, "approve", null, cx));
+    if (this.confirming === `${key}#unapprove`)
+      return this.confirmBox(`${key}#unapprove`, `Tirar ${tk.id} da fila?`, t.blocked, t, (cx) => this.runTicket(plan, tk, "unapprove", null, cx));
+    const small = (id, label, color, onClick) => div().id(id).flex_none().px(5).rounded(4).text_size(11).cursor_pointer()
+      .bg(t.raised).text_color(color).hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .on_click((_e, cx) => { cx.stop_propagation(); onClick(cx); })
+      .child(label);
+    // An arrow that would break a dependency is dim and only explains why.
+    const arrow = (id, label, blocked, to) => blocked
+      ? div().id(id).flex_none().px(5).rounded(4).text_size(11).bg(t.raised).text_color(t.border).cursor_pointer()
+        .on_click((_e, cx) => { cx.stop_propagation(); this.approveErrors[plan.key] = `Não dá para mover ${tk.id}: ${blocked}`; cx.notify(); })
+        .child(label)
+      : small(id, label, t.muted, (cx) => this.runTicket(plan, tk, "move", to, cx));
+    const spot = queueSpot(plan.queue ?? [], tk.id, plan.tickets);
+    if (spot) {
+      const moves = plan.status === "APPROVED";
+      return h_flex().flex_none().gap(2).items_center()
+        .child(div().flex_none().px(5).rounded(4).text_size(11).font_semibold().border_1().border_color(t.ansi2).text_color(t.ansi2)
+          .child(`#${spot.pos}`))
+        .when(moves && spot.up, (el) => el.child(arrow(`up-${key}`, "↑", spot.upBlocked, spot.pos - 1)))
+        .when(moves && spot.down, (el) => el.child(arrow(`down-${key}`, "↓", spot.downBlocked, spot.pos + 1)))
+        .child(small(`out-${key}`, "✕", t.muted, (cx) => this.ask(`${key}#unapprove`, cx)));
+    }
+    if (queueable(plan, tk)) return small(`queue-${key}`, "Aprovar", t.muted, (cx) => this.ask(`${key}#approve`, cx));
+    return null;
   }
 
   openInFiles(plan) {
@@ -623,6 +726,7 @@ export default class Plans extends View {
     const human = isHuman(tk.owner), needsYou = human && tk.state === "ready";
     const glyph = div().w(14).flex_none().text_color(look.color).child(look.glyph);
     const m = tk.metrics, mOpen = Boolean(m) && this.ticketMetricsOpen(plan, tk.id);
+    const controls = this.ticketControls(plan, tk, t);
     const arrow = m
       ? this.metricsArrow(`mx-${key}`, mOpen, t, (cx) => this.toggleTicketMetrics(plan, tk.id, cx))
       : div().w(20).flex_none();
@@ -636,6 +740,7 @@ export default class Plans extends View {
         .child(div().flex_1().min_w(0).truncate()
           .text_color(tk.state === "complete" || tk.state === "waiting" ? t.muted : t.foreground).child(tk.what.replace(/`/g, "")))
         .when(crew.length > 0 && !open, (el) => el.children(crew.map((w) => this.agentChip(w, this.agentName(w), t))))
+        .when(Boolean(controls), (el) => el.child(controls))
         .when(human, (el) => el.child(div().flex_none().px(6).rounded(4).text_size(11)
           .bg(needsYou ? t.blocked : t.raised).text_color(needsYou ? t.background : t.muted).child(tk.owner))))
       .when(mOpen, (el) => el.child(div().pl(68).pt(2).child(this.metricsLine(m, t))))

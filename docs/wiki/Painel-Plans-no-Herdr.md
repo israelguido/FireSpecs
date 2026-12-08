@@ -102,3 +102,14 @@ A opção grava a prop `approve_target` no bloco do painel no layout (precisa de
 - Com nenhum candidato, ou com mais de um, o painel não envia nada e mostra o motivo.
 - O `hc send` não digita num agente que está com uma pergunta ou diálogo aberto, porque o texto responderia a ela. Nesse caso o cartão mostra **Não aprovado: …**. Tente de novo quando o agente estiver livre.
 - O selo muda para `APPROVED` quando o agente aprovar.
+
+## Fila de tickets pelo painel
+
+Num plano `APPROVED`, cada ticket `TO-DO` ou `BLOCKED` que ainda não está na fila mostra um botão **Aprovar**. Ele pede confirmação (**Aprovar T3? ✓ ✕**, com ✕, Esc ou 5 s para cancelar) e roda `firespecs ticket approve` em segundo plano.
+
+Um ticket na fila mostra a posição (`#1`, `#2`…) e os botões:
+
+- **↑ e ↓** movem o ticket uma posição (`firespecs ticket move`). O primeiro não tem ↑ e o último não tem ↓. A seta fica apagada quando o movimento poria um ticket à frente de um bloqueador que ainda não está `COMPLETE`. Clicar nela só explica o motivo, sem mudar nada.
+- **✕** tira o ticket da fila, depois de confirmar (**Tirar T3 da fila? ✓ ✕**).
+
+A fila e os botões se atualizam sozinhos quando o plano muda. Se o comando recusar, a fila fica igual e o cartão mostra o motivo. Nada disso faz commit. A regra de como os agentes seguem a fila está no `AGENTS.md`.

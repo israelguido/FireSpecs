@@ -185,6 +185,71 @@ try {
     assert.equal(view(withFila), view(plain));
   });
 
+  test("the queue is read in order and decides each ticket's controls", () => {
+    const { parseQueue, queueable, queueSpot } = mod;
+    assert.deepEqual(parseQueue(["## Tickets", "", "## Fila", "", "1. T3 — aprovado 2026-12-08\r", "2. T1 — aprovado x", "", "## Métricas", "1. T9"]), ["T3", "T1"]);
+    assert.deepEqual(parseQueue(["## Tickets"]), []);
+    const text = PLAN.replace(/(\| T3 [^\n]*\n)/, "$1| T4 | d | - | T3 | agent | BLOCKED (x) |\n| T5 | e | - | - | agent | IN PROGRESS |\n")
+      .replace("\n## Métricas", "\n## Fila\n\n1. T3 — aprovado 2026-12-08\n\n## Métricas");
+    const plan = { ...parsePlan(text, "x.plan.md"), path: "/r/docs/plans/x.plan.md", on: null };
+    assert.deepEqual(plan.queue, ["T3"]);
+    const tk = (id) => plan.tickets.find((k) => k.id === id);
+    assert.equal(queueable(plan, tk("T3")), false, "already queued");
+    assert.equal(queueable(plan, tk("T4")), true, "BLOCKED can be queued");
+    assert.equal(queueable(plan, tk("T5")), false, "IN PROGRESS cannot");
+    assert.equal(queueable(plan, tk("T1")), false, "COMPLETE cannot");
+    assert.equal(queueable({ ...plan, status: "AWAITING APPROVAL" }, tk("T4")), false);
+    assert.equal(queueable({ ...plan, on: "server" }, tk("T4")), false);
+    assert.deepEqual(queueSpot(["T3", "T4", "T6"], "T3"), { pos: 1, up: false, down: true, upBlocked: null, downBlocked: null });
+    assert.deepEqual(queueSpot(["T3", "T4", "T6"], "T4"), { pos: 2, up: true, down: true, upBlocked: null, downBlocked: null });
+    assert.deepEqual(queueSpot(["T3", "T4", "T6"], "T6"), { pos: 3, up: true, down: false, upBlocked: null, downBlocked: null });
+    assert.equal(queueSpot(["T3"], "T4"), null);
+    // T4 is blocked by T3 (TO-DO): T4 can't go up past T3, nor T3 down past T4.
+    const deps = [{ id: "T3", blockedBy: "-", state: "ready" }, { id: "T4", blockedBy: "T3", state: "waiting" }, { id: "T6", blockedBy: "", state: "ready" }];
+    const s4 = queueSpot(["T3", "T4", "T6"], "T4", deps), s3 = queueSpot(["T3", "T4", "T6"], "T3", deps);
+    assert.equal(s4.upBlocked, "T4 depende de T3, que ainda não está COMPLETE; T3 precisa vir antes");
+    assert.equal(s4.downBlocked, null);
+    assert.equal(s3.downBlocked, "T4 depende de T3, que ainda não está COMPLETE; T3 precisa vir antes");
+    assert.equal(queueSpot(["T3", "T4"], "T4", [{ ...deps[0], state: "complete" }, deps[1]]).upBlocked, null, "a COMPLETE blocker doesn't hold anything back");
+    assert.equal(mod.queueRefusal("T4 cannot come before T3: T4 is blocked by T3, which is TO-DO. To change the dependency, edit `Blocked by` in the plan (with approval)"),
+      "T4 depende de T3 (TO-DO); T3 precisa vir antes");
+    assert.equal(mod.queueRefusal("position 9 is outside the queue (1 to 2)"), "position 9 is outside the queue (1 to 2)");
+  });
+
+  test("ticket buttons run firespecs ticket approve, move and unapprove", () => {
+    const bin = join(repo, "target/debug/firespecs");
+    if (!existsSync(bin)) { console.log("skip (no target/debug/firespecs; run cargo build)"); return; }
+    const work = mkdtempSync(join(tmpdir(), "firespecs-queue-"));
+    try {
+      mkdirSync(join(work, "docs/plans"), { recursive: true }); mkdirSync(join(work, "tools"));
+      symlinkSync(bin, join(work, "tools/firespecs"));
+      const file = "docs/plans/q.plan.md";
+      const plan = PLAN.replace(/(\| T3 [^\n]*\n)/, "$1| T4 | d | - | T3 | agent | TO-DO |\n");
+      writeFileSync(join(work, file), plan);
+      const run = (...a) => {
+        const r = spawnSync("sh", mod.ticketArgv(...a), { cwd: work, encoding: "utf8", env: { PATH: `${join(work, "tools")}:/usr/bin:/bin` } });
+        return { code: r.status, stdout: r.stdout, stderr: r.stderr };
+      };
+      const queue = () => mod.parseQueue(readFileSync(join(work, file), "utf8").split("\n"));
+      assert.equal(run("approve", file, "T3").code, 0);
+      assert.equal(run("approve", file, "T4").code, 0);
+      assert.deepEqual(queue(), ["T3", "T4"]);
+      const refused = run("move", file, "T4", 1);
+      assert.equal(refused.code, 2);
+      assert.equal(mod.approveError(refused),
+        "T4 cannot come before T3: T4 is blocked by T3, which is TO-DO. To change the dependency, edit `Blocked by` in the plan (with approval)");
+      assert.deepEqual(queue(), ["T3", "T4"]);
+      assert.equal(run("unapprove", file, "T3").code, 0);
+      assert.equal(run("approve", file, "T3").code, 0);
+      assert.deepEqual(queue(), ["T3", "T4"], "a blocker approved later goes before its dependent");
+      assert.equal(run("unapprove", file, "T4").code, 0);
+      assert.equal(run("unapprove", file, "T3").code, 0);
+      assert.equal(readFileSync(join(work, file), "utf8"), plan);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+
   test("every plan in docs/plans parses", () => {
     for (const f of ["firespecs-phase-1-foundation", "firespecs-ticket-metrics", "firespecs-herdr-approve-button"]) {
       const p = parsePlan(readFileSync(join(repo, "docs/plans", `${f}.plan.md`), "utf8"), f);

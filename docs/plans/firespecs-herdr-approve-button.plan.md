@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Botão de aprovar no painel Plans
 
-Status: APPROVED 2026-12-08 (T1 a T4 completos; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4, T5 e T6 aprovados em 2026-12-08, T7 aguarda aprovação)
+Status: APPROVED 2026-12-08 (T1 a T4 completos, T5 iniciado; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4, T5 e T6 aprovados em 2026-12-08, T7 aguarda aprovação)
 Slug: `firespecs-herdr-approve-button`
 
 ## Objetivo
@@ -34,7 +34,7 @@ apertar Enter (`hc send <terminal> <texto>`).
 | T2 | Botão de aprovar com confirmação no painel (A-T2) | AC-T2.1–4 | T1 | agent | COMPLETE (commit e232178, CI run 48147889404 verde; ver Evidência T2) |
 | T3 | Modo "enviar ao agente" (A-T3) | AC-T3.1–3 | T2 | agent | COMPLETE (commit ec2dcf9, CI run 48153895559 verde; ver Evidência T3) |
 | T4 | Aprovação por ticket e fila de execução: `firespecs ticket approve`, `move` e `unapprove` (A-T4) | AC-T4.1–5 | T1 | agent | COMPLETE (commit 867507a, CI run 48161294130 verde; ver Evidência T4) |
-| T5 | Botão de aprovar por ticket e reordenação da fila no painel (A-T5) | AC-T5.1–4 | T2, T4 | agent | TO-DO |
+| T5 | Botão de aprovar por ticket e reordenação da fila no painel (A-T5) | AC-T5.1–4 | T2, T4 | agent | IN PROGRESS |
 | T6 | Comando `firespecs plan delete` (A-T6) | AC-T6.1–4 | — | agent | TO-DO |
 | T7 | Botão de lixeira para apagar o plano no painel (A-T7) | AC-T7.1–4 | T2, T6 | agent | TO-DO |
 
@@ -109,9 +109,9 @@ apertar Enter (`hc send <terminal> <texto>`).
 
 ## T5 · Botão de aprovar por ticket no painel
 
-- **AC-T5.1**: No fork `firespecs-plans`, com o plano `APPROVED`, cada ticket `TO-DO` ou `BLOCKED` fora da fila mostra um botão "Aprovar". Ele usa a mesma confirmação do AC-T2.1 ("Aprovar T3? ✓ ✕"; ✕, Esc ou 5 segundos cancelam). Confirmado, abre um terminal com `firespecs ticket approve <plano> <T#>`, como no AC-T2.2. Tickets `IN PROGRESS` e `COMPLETE` não têm botão.
+- **AC-T5.1**: No fork `firespecs-plans`, com o plano `APPROVED`, cada ticket `TO-DO` ou `BLOCKED` fora da fila mostra um botão "Aprovar". Ele usa a mesma confirmação do AC-T2.1 ("Aprovar T3? ✓ ✕"; ✕, Esc ou 5 segundos cancelam). Confirmado, roda `firespecs ticket approve <plano> <T#>` em segundo plano, como no AC-T2.2 revisado (sem terminal; ajuste de 2026-12-08). Tickets `IN PROGRESS` e `COMPLETE` não têm botão.
 - **AC-T5.2**: Tickets na fila mostram a posição (`#1`, `#2`…) e os botões ↑, ↓ e ✕. ↑ e ↓ rodam `firespecs ticket move`. ✕ pede confirmação e roda `firespecs ticket unapprove`. A primeira posição não mostra ↑ e a última não mostra ↓.
-- **AC-T5.3**: A fila e os botões se atualizam pela releitura do painel (em até 20 s, ou na hora pelo ↻). Quando o comando recusa (por exemplo, ao passar à frente de um bloqueador), a fila não muda e o terminal mostra o motivo.
+- **AC-T5.3**: A fila e os botões se atualizam pela releitura do painel (em até 20 s, ou na hora pelo ↻). Quando o comando recusa (por exemplo, ao passar à frente de um bloqueador), a fila não muda e o cartão mostra o motivo numa linha, como no AC-T2.3 revisado.
 - **AC-T5.4**: `herdr-app check` passa. Evidência por capturas (`herdr-app shot`): botão no ticket, confirmação, ticket na fila com posição, reordenação com ↑/↓ e recusa por dependência.
 
 ## T6 · `firespecs plan delete`
