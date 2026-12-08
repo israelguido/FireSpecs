@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Botão de aprovar no painel Plans
 
-Status: APPROVED 2026-12-08 (T1 iniciado; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4, T5 e T6 aprovados em 2026-12-08, T7 aguarda aprovação)
+Status: APPROVED 2026-12-08 (T1 completo; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4, T5 e T6 aprovados em 2026-12-08, T7 aguarda aprovação)
 Slug: `firespecs-herdr-approve-button`
 
 ## Objetivo
@@ -30,7 +30,7 @@ apertar Enter (`hc send <terminal> <texto>`).
 
 | # | What it delivers | Satisfies | Blocked by | Owner | Status |
 | --- | --- | --- | --- | --- | --- |
-| T1 | Comando `firespecs plan approve` (A-T1) | AC-T1.1–3 | — | agent | IN PROGRESS |
+| T1 | Comando `firespecs plan approve` (A-T1) | AC-T1.1–3 | — | agent | COMPLETE (commit e9b16eb, CI run 48140811521 verde; ver Evidência T1) |
 | T2 | Botão de aprovar com confirmação no painel (A-T2) | AC-T2.1–4 | T1 | agent | TO-DO |
 | T3 | Modo "enviar ao agente" (A-T3) | AC-T3.1–3 | T2 | agent | TO-DO |
 | T4 | Aprovação por ticket e fila de execução: `firespecs ticket approve`, `move` e `unapprove` (A-T4) | AC-T4.1–5 | T1 | agent | TO-DO |
@@ -43,6 +43,16 @@ apertar Enter (`hc send <terminal> <texto>`).
 - **AC-T1.1**: `firespecs plan approve <arquivo>` troca a linha `Status: AWAITING APPROVAL <data>` por `Status: APPROVED <hoje> (nenhum ticket iniciado)`. Só essa linha muda; o resto do arquivo fica igual byte a byte, e a escrita é atômica. O comando não faz commit.
 - **AC-T1.2**: Plano já `APPROVED` retorna 0 sem alterar nada e diz isso. Plano em outro status (`COMPLETE`, `ARCHIVED`) ou sem linha `Status:` retorna 2 com o motivo. Arquivo fora de `docs/plans/` ou que não termina em `.plan.md` retorna 2.
 - **AC-T1.3**: Testes com planos temporários cobrem aprovação, plano já aprovado, status inválido, quebras de linha CRLF e arquivo inexistente.
+
+### Evidência T1 (2026-12-08, rustc/cargo 1.98.1)
+
+- Janela: do pedido do usuário (2026-12-08T19:18:30Z) ao commit `e9b16eb` (19:20:03Z).
+- AC-T1.1 — ok: `src/plan.rs` (`approve_text`, `approve`). Só a primeira linha que começa com `Status:` muda, mantendo o seu final de linha; o resto do arquivo é comparado byte a byte em `approves_only_the_status_line` e `crlf_endings_are_kept`. A escrita é atômica (`fsutil::write_atomic`, agora usada também pelas métricas), e o teste confere que não sobra arquivo temporário. O comando não faz commit e avisa isso na saída. A data é a local (`date +%Y-%m-%d`), com UTC se o `date` falhar.
+- AC-T1.2 — ok: plano já `APPROVED` → 0, com "already approved" e o arquivo intacto (até o horário de modificação): `already_approved_exits_0_and_changes_nothing`. `COMPLETE`, `ARCHIVED` e plano sem `Status:` → 2 com o motivo: `other_statuses_or_no_status_exit_2_unchanged`. Arquivo fora de `docs/plans/`, sem `.plan.md`, com `../` ou por link simbólico que aponta para fora → 2 sem tocar no alvo: `files_outside_docs_plans_or_without_the_suffix_exit_2` e `symlink_pointing_outside_docs_plans_exits_2`.
+- AC-T1.3 — ok: 8 testes em `tests/plan.rs`, todos com planos temporários (aprovação, já aprovado, status inválido, CRLF, arquivo inexistente, caminhos recusados e a data recebida).
+- No repositório real, sem alterar nada: plano `COMPLETE` → 2; plano `APPROVED` → 0, "already approved"; `README.md` → 2.
+- Comandos: `cargo check --all-targets` → 0; `cargo fmt --all -- --check` → 0; `cargo clippy --all-targets -- -D warnings` → 0; `cargo test` → 92 passed, 0 failed; `node herdr/test/panel.test.mjs` → 7 passed.
+- CI: run [48140811521](https://github.com/israelguido/FireSpecs/actions/runs/48140811521), `headSha e9b16eb668b47e85f12f9515c97e9e25ffda9f70`, `conclusion: success`, com 92 testes Rust e `7 passed` no painel.
 
 ## T2 · Botão de aprovar no painel
 
