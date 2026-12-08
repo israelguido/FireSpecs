@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Métricas por ticket
 
-Status: APPROVED 2026-12-08 (T1 completo, T2 iniciado)
+Status: APPROVED 2026-12-08 (T1 e T2 completos)
 Slug: `firespecs-ticket-metrics`
 
 ## Objetivo
@@ -23,7 +23,7 @@ escrita e leitura de cache). Assim as métricas funcionam já agora, sem `firesp
 | # | What it delivers | Satisfies | Blocked by | Owner | Status |
 | --- | --- | --- | --- | --- | --- |
 | T1 | Seção `## Métricas` no plano: leitura e escrita (M-T1) | AC-T1.1–3 | — | agent | COMPLETE (commit 183c0b4, CI run 48127422454 verde; ver Evidência T1) |
-| T2 | Coleta de tokens dos logs do Claude Code (M-T2) | AC-T2.1–4 | — | agent | IN PROGRESS |
+| T2 | Coleta de tokens dos logs do Claude Code (M-T2) | AC-T2.1–4 | — | agent | COMPLETE (commit bec59c2, CI run 48129255562 verde; ver Evidência T2) |
 | T3 | Tabela de preços e estimativa em USD (M-T3) | AC-T3.1–3 | T2 | agent | TO-DO |
 | T4 | Comandos `firespecs metrics` (M-T4) | AC-T4.1–4 | T1, T2, T3 | agent | TO-DO |
 | T5 | Métricas no painel Plans com seta para recolher (M-T5) | AC-T5.1–4 | T1 | agent | TO-DO |
@@ -50,6 +50,17 @@ escrita e leitura de cache). Assim as métricas funcionam já agora, sem `firesp
 - **AC-T2.2**: Entram só as mensagens dentro da janela `[início, fim]` e cujo `cwd` está no repositório ou numa de suas worktrees. Mensagens repetidas com o mesmo `message.id` contam uma vez. O resultado soma, por modelo, tokens de entrada, saída, escrita de cache (5 min e 1 h) e leitura de cache.
 - **AC-T2.3**: O coletor só lê. Nenhum conteúdo de mensagem (prompts, respostas, saídas de ferramentas) é copiado para o plano, para o banco ou para a saída; só contagens, modelos e horários.
 - **AC-T2.4**: Os testes usam logs sintéticos em diretórios temporários e cobrem: janela, `cwd` de outro projeto, worktree do mesmo repositório, mensagem duplicada, vários modelos, subagente e linha JSON inválida (ignorada e contada num aviso). Nenhum teste lê os logs reais do usuário.
+
+### Evidência T2 (2026-12-08, rustc/cargo 1.98.1)
+
+- Período de trabalho: 2026-12-08T18:17:30Z a 2026-12-08T18:19:25Z (para o T6).
+- Formato confirmado nos logs reais desta máquina (só contagens): entradas `assistant` com `timestamp`, `cwd` e `message.{id, model, usage}`; subagentes em `<sessão>/subagents/agent-*.jsonl`. Cada mensagem aparece em média duas vezes (321 entradas para 152 ids), sempre com o mesmo uso; sem deduplicação os tokens dobrariam.
+- AC-T2.1 — ok: `usage::claude_dirs` usa `CLAUDE_CONFIG_DIR` ou `~/.claude` e acrescenta `[metrics] claude_dirs` (com `~` expandido, sem duplicatas); testes `claude_dirs_from_env_home_and_config` e `metrics_section_parses_in_firespecs_toml`. Subagentes: `subagent_logs_are_included`.
+- AC-T2.2 — ok: `window_bounds_are_inclusive_and_outside_is_ignored`, `other_project_cwd_is_ignored_and_subfolders_count` (inclui `repo-other`, que não conta), `duplicated_message_ids_count_once`, `models_are_summed_separately_with_every_token_kind`, `cache_write_without_split_counts_as_5m` e `worktrees_of_the_same_repo_count` (worktree real via `git worktree add`).
+- AC-T2.3 — ok: as structs de leitura não têm campo de conteúdo; `nothing_from_message_content_is_kept` coloca um texto de prompt no log e confere que ele não aparece no resultado.
+- AC-T2.4 — ok: 14 testes em `tests/usage.rs`, todos com logs sintéticos em diretórios temporários; `invalid_json_lines_are_skipped_and_counted` cobre JSON inválido. Valores de epoch conferidos com `date -u` (`2026-12-08T15:38:34Z` → 1796744314).
+- Comandos: `cargo check --all-targets` → 0; `cargo fmt --all -- --check` → 0; `cargo clippy --all-targets -- -D warnings` → 0; `cargo test` → 57 passed, 0 failed (cli 6, config 7, doctor 9, init 5, plan_metrics 16, usage 14).
+- CI: run [48129255562](https://github.com/israelguido/FireSpecs/actions/runs/48129255562), `headSha bec59c269b3b7cb9b044244608d9d497b7986426`, `conclusion: success`, mesmos 57 testes no log.
 
 ## T3 · Preços e estimativa em USD
 
