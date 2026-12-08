@@ -1,0 +1,5 @@
+[project]
+name = "sample"
+
+[git]
+auto_commit = "yes"

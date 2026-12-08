@@ -1,0 +1,13 @@
+[project]
+name = "sample"
+spec_dir = "specs"
+
+[engine]
+kind = "mock"
+
+[tests]
+command = "make test"
+required = false
+
+[git]
+auto_commit = true

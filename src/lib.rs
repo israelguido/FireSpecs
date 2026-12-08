@@ -1,15 +1,30 @@
-//! FireSpecs library: CLI definition, error types and command dispatch.
+//! FireSpecs library: CLI definition, configuration, error types and command
+//! dispatch.
 
 pub mod cli;
+pub mod config;
 pub mod error;
+pub mod init;
+
+use std::path::Path;
 
 pub use cli::{Cli, Command};
+pub use config::Config;
 pub use error::{Error, ExitCode, Result};
 
-/// Run a parsed command.
-pub fn run(command: Command) -> Result<()> {
+/// Run a parsed command against the repository rooted at `root`.
+pub fn run(command: Command, root: &Path) -> Result<()> {
     match command {
-        Command::Init => Err(Error::NotImplemented("init")),
+        Command::Init => {
+            let report = init::init(root)?;
+            for path in &report.created {
+                println!("created  {}", path.display());
+            }
+            for path in &report.skipped {
+                println!("kept     {} (already exists)", path.display());
+            }
+            Ok(())
+        }
         Command::Doctor => Err(Error::NotImplemented("doctor")),
     }
 }

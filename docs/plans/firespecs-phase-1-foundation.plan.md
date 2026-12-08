@@ -1,6 +1,6 @@
 # Plan: FireSpecs Fase 1 — Foundation
 
-Status: APPROVED 2026-12-08 (somente T1 autorizado)
+Status: APPROVED 2026-12-08 (T1 e T2 autorizados)
 Slug: `firespecs-phase-1-foundation`
 
 ## Objetivo
@@ -15,7 +15,7 @@ Plans do Herdr. O plano está aguardando aprovação para implementar; este arqu
 | # | What it delivers | Satisfies | Blocked by | Owner | Status |
 | --- | --- | --- | --- | --- | --- |
 | T1 | Base Rust, CLI e tipos de erro (F1-T1) | AC-T1.1–3 | — | agent | COMPLETE (commit 5f01c46; check/fmt/clippy ok, cargo test 8/8; ver Evidência T1) |
-| T2 | Configuração TOML tipada e init sem sobrescrever (F1-T2) | AC-T2.1–3 | T1 | agent | TO-DO |
+| T2 | Configuração TOML tipada e init sem sobrescrever (F1-T2) | AC-T2.1–3 | T1 | agent | COMPLETE (check/fmt/clippy ok, cargo test 20/20; ver Evidência T2) |
 | T3 | Doctor e testes com fixtures (F1-T3) | AC-T3.1–3 | T2 | agent | TO-DO |
 | T4 | CI com fmt, clippy e cargo test (F1-T4) | AC-T4.1–2 | T1 | agent | TO-DO |
 
@@ -37,6 +37,16 @@ Plans do Herdr. O plano está aguardando aprovação para implementar; este arqu
 - **AC-T2.1**: Em um repositório temporário vazio, `firespecs init` cria `firespecs.toml` e os modelos da spec nos caminhos esperados. A configuração criada é carregável pelo parser tipado.
 - **AC-T2.2**: Rodar `init` novamente ou rodá-lo com arquivos próprios já presentes preserva o conteúdo byte a byte. Testes cobrem os dois cenários.
 - **AC-T2.3**: Fixtures cobrem TOML válido, malformado e campo com tipo inválido. Entradas inválidas retornam 2 com indicação do arquivo ou campo. Os padrões incluem engine mock, teste obrigatório e `auto_commit = false`.
+
+### Evidência T2 (2026-12-08, rustc/cargo 1.98.1)
+
+- Decisão: as specs `.spec/init/*` e o `fireloop.toml` de referência não existem no repositório. O esquema e os modelos abaixo foram aprovados pelo usuário em 2026-12-08 como substitutos:
+  `[project] name, spec_dir = ".spec"`, `[engine] kind = "mock"`, `[tests] command = "cargo test", required = true`, `[git] auto_commit = false`; modelos `init/project-description.md`, `init/project-phases.md` e `init/user-stories.md` dentro de `spec_dir`. Campos ausentes usam o padrão; campos e engines desconhecidos são rejeitados.
+- AC-T2.1 — ok: `tests/init.rs::init_in_empty_dir_creates_loadable_config_and_templates`: `firespecs init` num diretório temporário vazio → exit 0, cria `firespecs.toml` e os 3 modelos, e `Config::load` carrega o arquivo gerado.
+- AC-T2.2 — ok: `second_init_preserves_everything_byte_for_byte` (segunda execução depois de editar os arquivos) e `init_with_preexisting_user_files_keeps_them_and_fills_the_rest` (config e modelo próprios, com BOM e CRLF, preservados; usa o `spec_dir` da config existente). Os arquivos são criados com `create_new`, sem sobrescrever.
+- AC-T2.3 — ok: fixtures em `tests/fixtures/config/` (`valid`, `minimal`, `malformed`, `invalid_type`, `unknown_engine`). Inválidos → `Error::Usage`/exit 2, com o caminho do arquivo, linha e campo na mensagem (ex.: `firespecs.toml: TOML parse error at line 5, column 15 … auto_commit = "yes" … expected a boolean`). `init` sobre config inválida → exit 2 sem escrever nada. Padrões verificados em `defaults_are_mock_required_tests_and_no_auto_commit`.
+- Comandos: `cargo check --all-targets` → 0; `cargo fmt --all -- --check` → 0; `cargo clippy --all-targets -- -D warnings` → 0; `cargo test` → 20 passed, 0 failed (cli 8, config 7, init 5).
+- Dependências novas: `serde` (derive) e `toml`.
 
 ## T3 · Doctor e fixtures
 
