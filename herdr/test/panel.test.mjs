@@ -12,7 +12,7 @@ const source = readFileSync(join(repo, "herdr/mods/firespecs-plans/main.js"), "u
   .replace(/^import \{[^}]*\} from "gpui-kit";$/m, "class View {} const div = () => {}, svg = () => {};")
   .replace(/^import \{[^}]*\} from "gpui-base";$/m, "const v_flex = () => {}, h_flex = () => {};")
   .replace(/^import \{[^}]*\} from "herdr";$/m,
-    "const spaces = () => [], panes = () => [], agents = () => [], terminals = () => [], exec = null, readTextFile = null, watchFolder = null, theme = null, run = null, setShared = null;");
+    "const spaces = () => [], panes = () => [], agents = () => [], terminals = () => [], exec = null, hc = null, props = () => ({}), readTextFile = null, watchFolder = null, theme = null, run = null, setShared = null;");
 assert.ok(!/from "(gpui-kit|gpui-base|herdr)"/.test(source), "an import was not stubbed");
 
 const dir = mkdtempSync(join(tmpdir(), "firespecs-panel-"));
@@ -155,6 +155,25 @@ try {
     } finally {
       rmSync(work, { recursive: true, force: true });
     }
+  });
+
+  test("agent mode is opt-in and picks one target or explains why not", () => {
+    const { approveMode, approveMessage, pickApproveAgent } = mod;
+    assert.equal(approveMode({}), "background");
+    assert.equal(approveMode(undefined), "background");
+    assert.equal(approveMode({ approve_target: "terminal" }), "background");
+    assert.equal(approveMode({ approve_target: "agent" }), "agent");
+    assert.equal(approveMessage({ slug: "demo", file: "demo.plan.md" }), "aprova o plano demo (docs/plans/demo.plan.md)");
+    assert.deepEqual(pickApproveAgent(["t9"], ["t1", "t2"]), { address: "t9" });
+    assert.match(pickApproveAgent(["t8", "t9"], []).error, /mais de um líder no plano \(t8, t9\)/);
+    assert.deepEqual(pickApproveAgent([], ["t29"]), { address: "t29" });
+    assert.match(pickApproveAgent([], ["t1", "t2"]).error, /mais de um agente no repositório \(t1, t2\)/);
+    assert.equal(pickApproveAgent([], []).error, "nenhum agente desta space no repositório");
+    // hc's JSON errors become one readable line.
+    assert.equal(mod.approveError({ code: 3, stdout: "", stderr: '{"error":{"hint":"see `hc ls --all`","kind":"not_found","message":"no terminal \\"t9\\""}}' }),
+      'no terminal "t9": see `hc ls --all`');
+    assert.equal(mod.approveError({ code: 1, stdout: '{"error":{"hint":"typing would answer its dialog"}}', stderr: "" }),
+      "typing would answer its dialog");
   });
 
   test("every plan in docs/plans parses", () => {

@@ -85,3 +85,20 @@ Num plano `AWAITING APPROVAL`, o selo do status é um botão:
 O painel procura o `firespecs` no PATH e, se não achar, usa o build mais novo entre `target/release` e `target/debug` do checkout. Para usar o painel em qualquer repositório, instale o binário com `cargo install --path .`.
 
 A aprovação muda só a linha `Status:` do plano e não faz commit. Faça o commit seguindo o AGENTS.md. Planos de outra máquina não têm o botão.
+
+### Mandar a aprovação ao agente
+
+Em vez de aprovar em segundo plano, o ✓ pode pedir ao agente da space que aprove, faça o commit e o push seguindo o AGENTS.md:
+
+```bash
+herdr/install.sh --approve-target agent        # liga
+herdr/install.sh --approve-target background   # volta ao padrão
+herdr-app do layout.switch --name mine-plans
+```
+
+A opção grava a prop `approve_target` no bloco do painel no layout (precisa de `python3`). No modo agente:
+
+- O ✓ envia `aprova o plano <slug> (docs/plans/<arquivo>)` com `hc send` ao líder do plano (o pai dos workers ligados a ele) ou, sem líder, ao único agente da space no repositório. O selo mostra **Enviando…** e o cartão, **Enviado a tNN: …**.
+- Com nenhum candidato, ou com mais de um, o painel não envia nada e mostra o motivo.
+- O `hc send` não digita num agente que está com uma pergunta ou diálogo aberto, porque o texto responderia a ela. Nesse caso o cartão mostra **Não aprovado: …**. Tente de novo quando o agente estiver livre.
+- O selo muda para `APPROVED` quando o agente aprovar.

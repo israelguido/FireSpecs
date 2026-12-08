@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Botão de aprovar no painel Plans
 
-Status: APPROVED 2026-12-08 (T1 e T2 completos; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4, T5 e T6 aprovados em 2026-12-08, T7 aguarda aprovação)
+Status: APPROVED 2026-12-08 (T1 e T2 completos, T3 iniciado; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4, T5 e T6 aprovados em 2026-12-08, T7 aguarda aprovação)
 Slug: `firespecs-herdr-approve-button`
 
 ## Objetivo
@@ -32,7 +32,7 @@ apertar Enter (`hc send <terminal> <texto>`).
 | --- | --- | --- | --- | --- | --- |
 | T1 | Comando `firespecs plan approve` (A-T1) | AC-T1.1–3 | — | agent | COMPLETE (commit e9b16eb, CI run 48140811521 verde; ver Evidência T1) |
 | T2 | Botão de aprovar com confirmação no painel (A-T2) | AC-T2.1–4 | T1 | agent | COMPLETE (commit e232178, CI run 48147889404 verde; ver Evidência T2) |
-| T3 | Modo "enviar ao agente" (A-T3) | AC-T3.1–3 | T2 | agent | TO-DO |
+| T3 | Modo "enviar ao agente" (A-T3) | AC-T3.1–3 | T2 | agent | IN PROGRESS |
 | T4 | Aprovação por ticket e fila de execução: `firespecs ticket approve`, `move` e `unapprove` (A-T4) | AC-T4.1–5 | T1 | agent | TO-DO |
 | T5 | Botão de aprovar por ticket e reordenação da fila no painel (A-T5) | AC-T5.1–4 | T2, T4 | agent | TO-DO |
 | T6 | Comando `firespecs plan delete` (A-T6) | AC-T6.1–4 | — | agent | TO-DO |
@@ -74,7 +74,7 @@ apertar Enter (`hc send <terminal> <texto>`).
 
 ## T3 · Modo "enviar ao agente"
 
-- **AC-T3.1**: Uma opção do mod (`approve_target`: `terminal`, padrão, ou `agent`) faz o botão, em vez de abrir um terminal, enviar a mensagem `aprova o plano <slug>` ao agente da space com `hc send`, para o agente aprovar, fazer commit e push seguindo o `AGENTS.md`.
+- **AC-T3.1** (valores ajustados em 2026-12-08, porque o T2 deixou de abrir terminal): Uma opção do mod (`approve_target`: `background`, padrão, ou `agent`) faz o botão, em vez de aprovar em segundo plano, enviar a mensagem `aprova o plano <slug>` ao agente da space com `hc send`, para o agente aprovar, fazer commit e push seguindo o `AGENTS.md`.
 - **AC-T3.2**: O agente de destino é o líder do plano (o pai dos workers ligados a ele) ou, sem líder, o único agente da space no repositório. Com zero ou mais de um candidato, o botão não envia nada e mostra o motivo no painel.
 - **AC-T3.3**: Evidência por captura da mensagem chegando ao terminal do agente e do selo mudando depois. Nada é enviado sem a confirmação do AC-T2.1.
 

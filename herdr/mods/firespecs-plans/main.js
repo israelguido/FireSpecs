@@ -9,7 +9,7 @@
 // space. ↗ opens the plan in the Files panel (the plans-files mod, through shared "plans.reveal").
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, panes, agents, terminals, exec, readTextFile, watchFolder, theme, run, setShared } from "herdr";
+import { spaces, panes, agents, terminals, exec, hc, props, readTextFile, watchFolder, theme, run, setShared } from "herdr";
 
 const PLANS_DIR = "docs/plans";
 const RESCAN_MS = 20000;
@@ -257,6 +257,13 @@ export const approveArgv = (file) => ["-c", APPROVE_SH, "firespecs-approve", fil
 export function approveError(result) {
   const text = `${result?.stderr ?? ""}\n${result?.stdout ?? ""}`;
   const line = text.split("\n").map((l) => l.trim()).find(Boolean) ?? `exit ${result?.code}`;
+  // hc reports errors as {"error":{"message","hint","kind"}}.
+  if (line.startsWith("{")) {
+    try {
+      const e = JSON.parse(line).error;
+      if (e?.message || e?.hint) return [e.message, e.hint].filter(Boolean).join(": ");
+    } catch { /* not JSON after all */ }
+  }
   return line.replace(/^error:\s*(invalid usage or configuration:\s*)?/, "");
 }
 
@@ -265,6 +272,23 @@ export function approveTarget(plan) {
   const suffix = `/${PLANS_DIR}/${plan.file}`;
   if (!plan.path.endsWith(suffix)) return null;
   return { folder: plan.path.slice(0, -suffix.length), file: `${PLANS_DIR}/${plan.file}` };
+}
+
+// Where the ✓ goes: "background" (default) runs firespecs here; "agent" asks the space's agent,
+// which approves, commits and pushes following AGENTS.md. Set with the layout prop approve_target.
+export const approveMode = (p) => (p?.approve_target === "agent" ? "agent" : "background");
+
+export const approveMessage = (plan) => `aprova o plano ${plan.slug} (${PLANS_DIR}/${plan.file})`;
+
+// The agent that gets the message: the plan's lead (the parent of its workers) or, with no lead,
+// the only agent of the space working in the repository. Anything else is refused with a reason.
+export function pickApproveAgent(leads, repoAgents) {
+  const names = (xs) => xs.join(", ");
+  if (leads.length === 1) return { address: leads[0] };
+  if (leads.length > 1) return { error: `mais de um líder no plano (${names(leads)}); não sei a quem enviar` };
+  if (repoAgents.length === 1) return { address: repoAgents[0] };
+  if (repoAgents.length > 1) return { error: `mais de um agente no repositório (${names(repoAgents)}); não sei a quem enviar` };
+  return { error: "nenhum agente desta space no repositório" };
 }
 
 // Only local plans that wait for approval can be approved from the panel.
@@ -286,6 +310,8 @@ export default class Plans extends View {
     this.confirmKeys = cx.focus_handle();
     this.approving = new Set();      // plan keys with firespecs running
     this.approveErrors = {};         // plan key -> last failure, until dismissed or retried
+    this.approveNotes = {};          // plan key -> "sent to tNN", until dismissed or the plan is approved
+    this.crewByPlan = new Map();     // plan key -> its crew, from the last render
     this.rootCache = new Map();
     this.cwdRoot = new Map();     // agent cwd -> repo root (null: not a repo)
     this.watched = new Set();
@@ -430,12 +456,28 @@ export default class Plans extends View {
     cx.notify();
   }
 
+  // The live agents a plan's approval could go to: its leads, and the top-level agents of the
+  // active space whose folder is in the plan's checkout.
+  approveCandidates(plan, folder) {
+    const space = activeSpace()?.id ?? null;
+    const local = agents().filter((a) => !String(a.address).includes("/") && a.space === space);
+    const byAddress = new Map(terminals().map((x) => [x.address, x]));
+    const live = new Set(local.map((a) => a.address));
+    const leads = [...(this.crewByPlan.get(plan.key)?.leads ?? [])].filter((a) => live.has(a)).sort();
+    const repoAgents = local.map((a) => byAddress.get(a.address)).filter((x) => x && !x.parent && x.cwd
+      && (this.cwdRoot.get(x.cwd) === folder || x.cwd === folder || x.cwd.startsWith(`${folder}/`)))
+      .map((x) => x.address).sort();
+    return { leads, repoAgents };
+  }
+
   approve(plan, cx) {
     const target = approveTarget(plan);
     this.cancelApproval(cx);
     if (!target || this.approving.has(plan.key)) return;
-    this.approving.add(plan.key);
     delete this.approveErrors[plan.key];
+    delete this.approveNotes[plan.key];
+    if (approveMode(props()) === "agent") return this.sendApproval(plan, target, cx);
+    this.approving.add(plan.key);
     cx.notify();
     cx.spawn(async (cx) => {
       const r = await exec("sh", approveArgv(target.file), { cwd: target.folder, timeout: 30000 })
@@ -447,21 +489,37 @@ export default class Plans extends View {
     });
   }
 
+  sendApproval(plan, target, cx) {
+    const pick = pickApproveAgent(...Object.values(this.approveCandidates(plan, target.folder)));
+    if (pick.error) { this.approveErrors[plan.key] = pick.error; cx.notify(); return; }
+    this.approving.add(plan.key);
+    cx.notify();
+    cx.spawn(async (cx) => {
+      const r = await hc(["send", pick.address, approveMessage(plan)])
+        .catch((e) => ({ code: -1, stdout: "", stderr: String(e?.message ?? e) }));
+      this.approving.delete(plan.key);
+      if (r.code !== 0) this.approveErrors[plan.key] = `envio a ${pick.address} falhou: ${approveError(r)}`;
+      else this.approveNotes[plan.key] = `Enviado a ${pick.address}: "${approveMessage(plan)}". O agente aprova, faz commit e push.`;
+      cx.notify();
+    });
+  }
+
   approveErrorLine(plan, t) {
-    const message = this.approveErrors[plan.key];
-    if (!message) return null;
+    const error = this.approveErrors[plan.key];
+    const note = plan.status === "AWAITING APPROVAL" ? this.approveNotes[plan.key] : null;
+    if (!error && !note) return null;
     return h_flex().id(`approve-err-${plan.key}`).pl(18).pt(4).gap(6).items_center().text_size(11)
-      .child(div().flex_1().min_w(0).truncate().text_color(t.blocked).child(`Não aprovado: ${message}`))
+      .child(div().flex_1().min_w(0).truncate().text_color(error ? t.blocked : t.dim).child(error ? `Não aprovado: ${error}` : note))
       .child(div().id(`approve-err-x-${plan.key}`).flex_none().px(4).rounded(4).cursor_pointer().text_color(t.dim)
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
-        .on_click((_e, cx) => { cx.stop_propagation(); delete this.approveErrors[plan.key]; cx.notify(); })
+        .on_click((_e, cx) => { cx.stop_propagation(); delete this.approveErrors[plan.key]; delete this.approveNotes[plan.key]; cx.notify(); })
         .child("✕"));
   }
 
   statusBadge(plan, tone, t) {
     const badge = div().flex_none().px(6).py(1).rounded(4).text_size(10).font_semibold().border_1().border_color(tone).text_color(tone);
     if (!approvable(plan)) return badge.child(plan.status);
-    if (this.approving.has(plan.key)) return badge.text_color(t.dim).child("Aprovando…");
+    if (this.approving.has(plan.key)) return badge.text_color(t.dim).child(approveMode(props()) === "agent" ? "Enviando…" : "Aprovando…");
     if (this.confirming !== plan.key) {
       return badge.id(`approve-${plan.key}`).cursor_pointer().hover((s) => s.bg(t.hover))
         .on_click((_e, cx) => { cx.stop_propagation(); this.askApproval(plan, cx); })
@@ -612,7 +670,7 @@ export default class Plans extends View {
           .on_click((_e, cx) => { cx.stop_propagation(); this.openInFiles(plan); })
           .child("↗")))
       .child(div().pl(18).text_size(11).text_color(t.dim).truncate().child(summary))
-      .when(Boolean(this.approveErrors[plan.key]), (el) => el.child(this.approveErrorLine(plan, t)))
+      .when(Boolean(this.approveErrors[plan.key] || (plan.status === "AWAITING APPROVAL" && this.approveNotes[plan.key])), (el) => el.child(this.approveErrorLine(plan, t)))
       .when(Boolean(totals), (el) => el.child(h_flex().pl(18).pt(4).gap(4).items_center()
         .child(this.metricsArrow(`plan-mx-${plan.key}`, open && this.anyMetricsOpen(plan), t, (cx) => this.togglePlanMetrics(plan, open, cx)))
         .child(div().px(2).text_size(11).font_semibold().text_color(t.muted).child("Total"))
@@ -637,6 +695,7 @@ export default class Plans extends View {
     const items = [], live = this.liveAgents(cx);
     for (const repo of this.repos) {
       const { byPlan, loose } = this.attribute(repo, live);
+      for (const [key, crew] of byPlan) this.crewByPlan.set(key, crew);
       const shown = repo.plans.filter((p) => this.showArchived || !inactive(p));
       if (!shown.length) continue;
       items.push(h_flex().px(4).pt(4).gap(6).items_center().text_size(11).text_color(t.dim)
