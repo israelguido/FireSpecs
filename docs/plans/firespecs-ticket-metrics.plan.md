@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Métricas por ticket
 
-Status: APPROVED 2026-12-08 (T1 a T4 completos, T5 iniciado)
+Status: APPROVED 2026-12-08 (T1 a T5 completos)
 Slug: `firespecs-ticket-metrics`
 
 ## Objetivo
@@ -26,7 +26,7 @@ escrita e leitura de cache). Assim as métricas funcionam já agora, sem `firesp
 | T2 | Coleta de tokens dos logs do Claude Code (M-T2) | AC-T2.1–4 | — | agent | COMPLETE (commit bec59c2, CI run 48129255562 verde; ver Evidência T2) |
 | T3 | Tabela de preços e estimativa em USD (M-T3) | AC-T3.1–3 | T2 | agent | COMPLETE (commit 9e6a63d, CI run 48131287199 verde; ver Evidência T3) |
 | T4 | Comandos `firespecs metrics` (M-T4) | AC-T4.1–4 | T1, T2, T3 | agent | COMPLETE (commit 34645e6, CI run 48132944693 verde; ver Evidência T4) |
-| T5 | Métricas no painel Plans com seta para recolher (M-T5) | AC-T5.1–4 | T1 | agent | IN PROGRESS |
+| T5 | Métricas no painel Plans com seta para recolher (M-T5) | AC-T5.1–4 | T1 | agent | COMPLETE (commit 36dc75c, CI run 48137765557 verde; ver Evidência T5) |
 | T6 | Métricas da Fase 1 como demonstração (M-T6) | AC-T6.1–2 | T4, T5 | agent | TO-DO |
 
 ## T1 · Seção `## Métricas` no plano
@@ -104,6 +104,19 @@ escrita e leitura de cache). Assim as métricas funcionam já agora, sem `firesp
 - **AC-T5.2**: Cada ticket com métricas ganha uma seta (▸/▾) ao lado do ID. Expandido, mostra uma linha com tempo, tokens, custo e commit. O cabeçalho do cartão mostra o total do plano (tempo, tokens, custo) e uma seta que recolhe ou expande as métricas de todos os tickets de uma vez.
 - **AC-T5.3**: O estado aberto/fechado de cada plano e ticket persiste entre recargas do Herdr. Por padrão, as métricas aparecem expandidas. Tickets sem métricas não mostram seta.
 - **AC-T5.4**: Evidência por capturas (`herdr-app shot`) do painel com métricas expandidas, recolhidas por ticket e recolhidas no plano inteiro, e depois de recarregar o Herdr.
+
+### Evidência T5 (2026-12-08, herdr-app, Node v24)
+
+- Período de trabalho: 2026-12-08T18:44:27Z a 2026-12-08T19:04:41Z (para o T6).
+- Origem: o mod `plans` de `FBisca/herdr-app-mods` não tem licença declarada. O usuário informou em 2026-12-08 que é dono daquele repositório e autorizou o fork. O cabeçalho de `main.js` registra a origem.
+- AC-T5.1 — ok: o fork está em `herdr/mods/firespecs-plans/` (`main.js`, `mod.json`, `jsconfig.json`, `plans.svg`). Do original, só uma linha mudou (o recuo do detalhe); o resto é adição. `herdr/install.sh` copia o mod para `~/.config/herdr-app/mods/`, troca `"mod": "plans"` por `"mod": "firespecs-plans"` no layout `mine-plans` (com cópia em `mine-plans.json.bak-firespecs`) e roda `herdr-app check`. Teste numa cópia temporária: instalou, trocou o layout e, rodado de novo, manteve o layout. Instalado nesta máquina, `herdr-app check` → `check passed`. O aviso `a reload stranded script tasks` também aparece no mod original e vem do próprio `check`.
+- AC-T5.2 — ok: tickets com métricas ganham um botão ▸/▾ ao lado do ID, e expandidos mostram tempo, tokens e custo em pílulas, com o commit em seguida. O cabeçalho do cartão mostra o **Total** do plano em pílulas e um botão que recolhe tudo (quando há algo aberto) ou mostra tudo. Por pedido do usuário durante o ticket: pílulas sem o ícone de relógio e tempo e tokens arredondados no painel (`2m`, `1h 02m`, `850k`, `1,2M`). O plano continua com os valores exatos.
+- AC-T5.3 — ok: o estado é salvo por plano e por ticket no `localStorage` do mod (`~/.config/herdr-app/data/firespecs-plans/store-*.json`). Começa aberto, e tickets sem métricas não têm botão. O arquivo gravado bateu com a tela em cada passo. Depois de reinstalar e recarregar o layout, o estado voltou igual. Não reiniciei o app inteiro, a pedido do usuário; o estado fica no arquivo em disco.
+- AC-T5.4 — ok: capturas (`herdr-app shot`, recortadas no painel) de um plano de demonstração temporário, já apagado, em `docs/evidence/ticket-metrics-t5/`: `1-expandido.png`, `2-recolhido-por-ticket.png`, `3-recolhido-no-plano.png` e `4-depois-de-recarregar.png`. Os cliques foram feitos pelo usuário, porque o Herdr não tem comando de clique.
+- Ajuste durante os testes: com a seta pequena, um clique caiu na linha do ticket e abriu o detalhe em vez das métricas. A seta virou um botão de 20×18 px com fundo, e os cliques seguintes funcionaram.
+- Testes da lógica do painel: `node herdr/test/panel.test.mjs` → 7 passed (leitura, CRLF, total, linhas malformadas, arredondamento, setas com persistência, planos do repositório). Roda também no CI.
+- Comandos: `cargo check --all-targets` → 0; `cargo fmt --all -- --check` → 0; `cargo clippy --all-targets -- -D warnings` → 0; `cargo test` → 84 passed, 0 failed; `node herdr/test/panel.test.mjs` → 7 passed; `herdr-app check herdr/mods/firespecs-plans` → passed; `sh -n herdr/install.sh` → 0.
+- CI: run [48137765557](https://github.com/israelguido/FireSpecs/actions/runs/48137765557), `headSha 36dc75caad0d09b34e8d1e3dc3b57b91559ab076`, `conclusion: success`, com 84 testes Rust e `7 passed` no passo do painel (Node v24.22.3).
 
 ## T6 · Métricas da Fase 1
 
