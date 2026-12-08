@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Botão de aprovar no painel Plans
 
-Status: APPROVED 2026-12-08 (T1 completo; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4, T5 e T6 aprovados em 2026-12-08, T7 aguarda aprovação)
+Status: APPROVED 2026-12-08 (T1 completo, T2 iniciado; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4, T5 e T6 aprovados em 2026-12-08, T7 aguarda aprovação)
 Slug: `firespecs-herdr-approve-button`
 
 ## Objetivo
@@ -31,7 +31,7 @@ apertar Enter (`hc send <terminal> <texto>`).
 | # | What it delivers | Satisfies | Blocked by | Owner | Status |
 | --- | --- | --- | --- | --- | --- |
 | T1 | Comando `firespecs plan approve` (A-T1) | AC-T1.1–3 | — | agent | COMPLETE (commit e9b16eb, CI run 48140811521 verde; ver Evidência T1) |
-| T2 | Botão de aprovar com confirmação no painel (A-T2) | AC-T2.1–4 | T1 | agent | TO-DO |
+| T2 | Botão de aprovar com confirmação no painel (A-T2) | AC-T2.1–4 | T1 | agent | IN PROGRESS |
 | T3 | Modo "enviar ao agente" (A-T3) | AC-T3.1–3 | T2 | agent | TO-DO |
 | T4 | Aprovação por ticket e fila de execução: `firespecs ticket approve`, `move` e `unapprove` (A-T4) | AC-T4.1–5 | T1 | agent | TO-DO |
 | T5 | Botão de aprovar por ticket e reordenação da fila no painel (A-T5) | AC-T5.1–4 | T2, T4 | agent | TO-DO |
@@ -57,9 +57,9 @@ apertar Enter (`hc send <terminal> <texto>`).
 ## T2 · Botão de aprovar no painel
 
 - **AC-T2.1**: No fork `firespecs-plans`, o selo `AWAITING APPROVAL` é clicável. O primeiro clique troca o selo por "Aprovar? ✓ ✕"; só o ✓ executa; ✕, Esc ou 5 segundos sem resposta cancelam. Selos `APPROVED` e `COMPLETE` não são clicáveis.
-- **AC-T2.2**: Confirmado, o painel abre um terminal numa aba nova da space, rodando `firespecs plan approve <arquivo do plano>` na raiz do repositório. O terminal fica aberto com a saída do comando, para o usuário ver o resultado.
-- **AC-T2.3**: Depois da aprovação, o selo passa a `APPROVED` sozinho, pela releitura do painel (em até 20 s, ou na hora pelo ↻). Se o comando falhar, o selo continua `AWAITING APPROVAL` e a saída do terminal mostra o erro.
-- **AC-T2.4**: `herdr-app check` passa. Evidência por capturas (`herdr-app shot`): selo clicável, confirmação, terminal com a saída e selo `APPROVED` depois.
+- **AC-T2.2** (revisado em 2026-12-08 a pedido do usuário: sem terminal): Confirmado, o painel roda `firespecs plan approve <arquivo do plano>` em segundo plano (`exec` do Herdr), na raiz do checkout do plano, sem abrir terminal nem aba. Enquanto roda, o selo mostra "Aprovando…".
+- **AC-T2.3** (revisado em 2026-12-08): Depois da aprovação, o selo passa a `APPROVED` sozinho, pela releitura do painel. Se o comando falhar (ou o `firespecs` não for encontrado), o selo continua `AWAITING APPROVAL` e o cartão mostra uma linha "Não aprovado: <motivo>", que some no ✕ ou numa nova tentativa.
+- **AC-T2.4** (revisado em 2026-12-08): `herdr-app check` passa. Evidência por capturas (`herdr-app shot`): selo clicável, confirmação, "Aprovando…" ou o selo `APPROVED` depois, e a linha de erro num plano que falha.
 
 ## T3 · Modo "enviar ao agente"
 

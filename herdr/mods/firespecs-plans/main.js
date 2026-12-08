@@ -1,7 +1,8 @@
 // FireSpecs fork of the `plans` mod from FBisca/herdr-app-mods (plans/mods/plans), whose owner
 // is also this repository's owner. Changes: the `## Métricas` section of each plan (time, tokens,
 // estimated cost, commit per ticket), plan totals, and arrows to collapse them, remembered
-// across reloads. Installed by herdr/install.sh.
+// across reloads; and an approve button on AWAITING APPROVAL plans that runs
+// `firespecs plan approve` in the background after a confirmation (no terminal). Installed by herdr/install.sh.
 //
 // Plans board: the /start-planning plans (docs/plans/*.plan.md) of the shown space's repo,
 // with each Status and Tickets table, and the Herdr agents working on them. Follows the active
@@ -226,6 +227,49 @@ function ticketLook(state, t) {
 const TICKET_IN_NAME = /(?:^|[^a-z0-9])t(\d+)[a-z]?(?=$|[^a-z0-9])/i;
 const isHuman = (owner) => owner && !/^(agent|agents|claude|codex|ai)$/i.test(owner);
 
+// ---- approval ----------------------------------------------------------------
+
+const CONFIRM_MS = 5000;
+// A ✓ that appears under the pointer can catch the rest of a double click on the badge.
+const CONFIRM_ARM_MS = 600;
+export const confirmArmed = (shownAt, now, clickCount) => clickCount <= 1 && now - shownAt >= CONFIRM_ARM_MS;
+
+// Runs in the background (no terminal), in the plan's checkout; the plan path is "$1", data and
+// never code. firespecs comes from PATH, else the newest of the checkout's release and debug builds.
+export const APPROVE_SH = `bin=
+if command -v firespecs >/dev/null 2>&1; then bin=firespecs
+else
+  for b in target/release/firespecs target/debug/firespecs; do
+    if [ -x "$b" ] && { [ -z "$bin" ] || [ "$b" -nt "$bin" ]; }; then bin=$b; fi
+  done
+fi
+if [ -z "$bin" ]; then
+  echo "firespecs not found on PATH: install it with cargo install --path ." >&2
+  exit 127
+fi
+exec "$bin" plan approve "$1"`;
+
+// The argv exec() gets for approving `file` (relative to the checkout).
+export const approveArgv = (file) => ["-c", APPROVE_SH, "firespecs-approve", file];
+
+// One short line for the card when approving failed: the command's own message, without the
+// "error: invalid usage or configuration: " prefix firespecs puts on it.
+export function approveError(result) {
+  const text = `${result?.stderr ?? ""}\n${result?.stdout ?? ""}`;
+  const line = text.split("\n").map((l) => l.trim()).find(Boolean) ?? `exit ${result?.code}`;
+  return line.replace(/^error:\s*(invalid usage or configuration:\s*)?/, "");
+}
+
+// The checkout a plan copy lives in and its path there: <checkout>/docs/plans/<file>.
+export function approveTarget(plan) {
+  const suffix = `/${PLANS_DIR}/${plan.file}`;
+  if (!plan.path.endsWith(suffix)) return null;
+  return { folder: plan.path.slice(0, -suffix.length), file: `${PLANS_DIR}/${plan.file}` };
+}
+
+// Only local plans that wait for approval can be approved from the panel.
+export const approvable = (plan) => plan.status === "AWAITING APPROVAL" && !plan.on && Boolean(approveTarget(plan));
+
 // ---- board -----------------------------------------------------------------
 
 export default class Plans extends View {
@@ -237,6 +281,11 @@ export default class Plans extends View {
     this.openTicket = null;
     // Metrics shown or folded: plan key and "<plan key>#<ticket>" -> bool. Shown by default.
     this.metricsOpen = JSON.parse(localStorage.getItem("metrics") ?? "{}");
+    this.confirming = null;          // plan key showing "Aprovar? ✓ ✕"
+    this.confirmTask = null;
+    this.confirmKeys = cx.focus_handle();
+    this.approving = new Set();      // plan keys with firespecs running
+    this.approveErrors = {};         // plan key -> last failure, until dismissed or retried
     this.rootCache = new Map();
     this.cwdRoot = new Map();     // agent cwd -> repo root (null: not a repo)
     this.watched = new Set();
@@ -363,6 +412,77 @@ export default class Plans extends View {
       .child(open ? "▾" : "▸");
   }
 
+  // -- approval --
+
+  askApproval(plan, cx) {
+    this.confirmTask?.cancel();
+    this.confirming = plan.key;
+    this.confirmShownAt = Date.now();
+    this.confirmKeys.focus();
+    this.confirmTask = cx.timer.after(CONFIRM_MS, (cx) => { if (this.confirming === plan.key) this.cancelApproval(cx); });
+    cx.notify();
+  }
+
+  cancelApproval(cx) {
+    this.confirmTask?.cancel();
+    this.confirmTask = null;
+    this.confirming = null;
+    cx.notify();
+  }
+
+  approve(plan, cx) {
+    const target = approveTarget(plan);
+    this.cancelApproval(cx);
+    if (!target || this.approving.has(plan.key)) return;
+    this.approving.add(plan.key);
+    delete this.approveErrors[plan.key];
+    cx.notify();
+    cx.spawn(async (cx) => {
+      const r = await exec("sh", approveArgv(target.file), { cwd: target.folder, timeout: 30000 })
+        .catch((e) => ({ code: -1, stdout: "", stderr: String(e?.message ?? e) }));
+      this.approving.delete(plan.key);
+      if (r.code !== 0) this.approveErrors[plan.key] = approveError(r);
+      this.scan(cx);
+      cx.notify();
+    });
+  }
+
+  approveErrorLine(plan, t) {
+    const message = this.approveErrors[plan.key];
+    if (!message) return null;
+    return h_flex().id(`approve-err-${plan.key}`).pl(18).pt(4).gap(6).items_center().text_size(11)
+      .child(div().flex_1().min_w(0).truncate().text_color(t.blocked).child(`Não aprovado: ${message}`))
+      .child(div().id(`approve-err-x-${plan.key}`).flex_none().px(4).rounded(4).cursor_pointer().text_color(t.dim)
+        .hover((s) => s.bg(t.hover).text_color(t.foreground))
+        .on_click((_e, cx) => { cx.stop_propagation(); delete this.approveErrors[plan.key]; cx.notify(); })
+        .child("✕"));
+  }
+
+  statusBadge(plan, tone, t) {
+    const badge = div().flex_none().px(6).py(1).rounded(4).text_size(10).font_semibold().border_1().border_color(tone).text_color(tone);
+    if (!approvable(plan)) return badge.child(plan.status);
+    if (this.approving.has(plan.key)) return badge.text_color(t.dim).child("Aprovando…");
+    if (this.confirming !== plan.key) {
+      return badge.id(`approve-${plan.key}`).cursor_pointer().hover((s) => s.bg(t.hover))
+        .on_click((_e, cx) => { cx.stop_propagation(); this.askApproval(plan, cx); })
+        .child(plan.status);
+    }
+    const button = (id, label, color, onClick) => div().id(id).flex_none().px(6).rounded(4).cursor_pointer()
+      .text_color(color).font_semibold().hover((s) => s.bg(t.hover))
+      .on_click((e, cx) => { cx.stop_propagation(); onClick(e, cx); })
+      .child(label);
+    return h_flex().id(`approve-ask-${plan.key}`).flex_none().gap(2).px(4).py(1).rounded(4).items_center()
+      .text_size(11).border_1().border_color(tone).text_color(t.foreground)
+      .track_focus(this.confirmKeys)
+      .on_key_down((e, cx) => { if (e.key === "escape") { cx.stop_propagation(); this.cancelApproval(cx); } })
+      .on_click((_e, cx) => cx.stop_propagation())
+      .child(div().px(2).child("Aprovar?"))
+      .child(button(`approve-yes-${plan.key}`, "✓", t.ansi2, (e, cx) => {
+        if (confirmArmed(this.confirmShownAt, Date.now(), e.click_count)) this.approve(plan, cx);
+      }))
+      .child(button(`approve-no-${plan.key}`, "✕", t.blocked, (_e, cx) => this.cancelApproval(cx)));
+  }
+
   openInFiles(plan) {
     setShared("plans.reveal", { path: plan.path, at: Date.now() });
     run("layout.select", { stack: "panel-body", child: "files" });
@@ -486,13 +606,13 @@ export default class Plans extends View {
         .on_click((_e, cx) => this.toggle(plan.key, !archived, cx))
         .child(div().w(10).flex_none().text_size(10).text_color(t.dim).child(open ? "▾" : "▸"))
         .child(div().flex_1().min_w(0).truncate().font_semibold().text_color(archived ? t.muted : t.foreground).child(plan.title))
-        .child(div().flex_none().px(6).py(1).rounded(4).text_size(10).font_semibold().border_1().border_color(tone).text_color(tone)
-          .child(plan.status))
+        .child(this.statusBadge(plan, tone, t))
         .child(div().id(`plan-open-${plan.key}`).flex_none().px(4).rounded(4).text_color(t.dim).cursor_pointer()
           .hover((s) => s.bg(t.hover).text_color(t.foreground))
           .on_click((_e, cx) => { cx.stop_propagation(); this.openInFiles(plan); })
           .child("↗")))
       .child(div().pl(18).text_size(11).text_color(t.dim).truncate().child(summary))
+      .when(Boolean(this.approveErrors[plan.key]), (el) => el.child(this.approveErrorLine(plan, t)))
       .when(Boolean(totals), (el) => el.child(h_flex().pl(18).pt(4).gap(4).items_center()
         .child(this.metricsArrow(`plan-mx-${plan.key}`, open && this.anyMetricsOpen(plan), t, (cx) => this.togglePlanMetrics(plan, open, cx)))
         .child(div().px(2).text_size(11).font_semibold().text_color(t.muted).child("Total"))

@@ -1,7 +1,8 @@
 // Tests for the firespecs-plans panel logic, without Herdr: the mod's imports are replaced by
 // stubs in a temporary copy. Run: node herdr/test/panel.test.mjs
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync, rmSync, mkdirSync, symlinkSync, existsSync, utimesSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -82,6 +83,78 @@ try {
     const reloaded = Object.create(Plans.prototype);
     reloaded.metricsOpen = JSON.parse(localStorage.getItem("metrics"));
     assert.deepEqual(plan.tickets.filter((t) => t.metrics).map((t) => reloaded.ticketMetricsOpen(plan, t.id)), [true, false]);
+  });
+
+  test("only local AWAITING APPROVAL plans are approvable, in their own checkout", () => {
+    const { approvable, approveTarget } = mod;
+    const awaiting = { ...parsePlan(PLAN.replace("Status: APPROVED", "Status: AWAITING APPROVAL"), "x.plan.md"),
+      path: "/repo-wt/docs/plans/x.plan.md", on: null };
+    assert.equal(awaiting.status, "AWAITING APPROVAL");
+    assert.ok(approvable(awaiting));
+    assert.deepEqual(approveTarget(awaiting), { folder: "/repo-wt", file: "docs/plans/x.plan.md" });
+    assert.ok(!approvable({ ...awaiting, status: "APPROVED" }));
+    assert.ok(!approvable({ ...awaiting, status: "COMPLETE" }));
+    assert.ok(!approvable({ ...awaiting, on: "server" }));
+    assert.ok(!approvable({ ...awaiting, path: "/elsewhere/x.plan.md" }));
+  });
+
+  test("✓ ignores double clicks and clicks right after the confirmation shows", () => {
+    const { confirmArmed } = mod;
+    assert.equal(confirmArmed(1000, 1100, 1), false);
+    assert.equal(confirmArmed(1000, 1700, 2), false);
+    assert.equal(confirmArmed(1000, 1600, 1), true);
+  });
+
+  test("approving runs firespecs in the background and reports failures in one line", () => {
+    const bin = join(repo, "target/debug/firespecs");
+    if (!existsSync(bin)) { console.log("skip (no target/debug/firespecs; run cargo build)"); return; }
+    const work = mkdtempSync(join(tmpdir(), "firespecs-approve-"));
+    try {
+      const plans = join(work, "docs/plans"), tools = join(work, "tools");
+      mkdirSync(plans, { recursive: true }); mkdirSync(tools);
+      symlinkSync(bin, join(tools, "firespecs"));
+      const sh = (file, path) => {
+        const r = spawnSync("sh", mod.approveArgv(file), { cwd: work, encoding: "utf8", env: { PATH: `${path}:/usr/bin:/bin` } });
+        return { code: r.status, stdout: r.stdout, stderr: r.stderr };
+      };
+      const awaiting = PLAN.replace("Status: APPROVED 2026-12-08", "Status: AWAITING APPROVAL 2026-12-01");
+      writeFileSync(join(plans, "a.plan.md"), awaiting);
+      let r = sh("docs/plans/a.plan.md", tools);
+      assert.equal(r.code, 0, r.stderr);
+      assert.match(readFileSync(join(plans, "a.plan.md"), "utf8"), /^Status: APPROVED \d{4}-\d{2}-\d{2} \(nenhum ticket iniciado\)$/m);
+
+      writeFileSync(join(plans, "c.plan.md"), PLAN.replace("Status: APPROVED", "Status: COMPLETE"));
+      r = sh("docs/plans/c.plan.md", tools);
+      assert.equal(r.code, 2);
+      assert.equal(mod.approveError(r),
+        "docs/plans/c.plan.md: status is `COMPLETE 2026-12-08`; only an AWAITING APPROVAL plan can be approved");
+
+      // Names with shell characters are data, never run.
+      for (const name of ["docs/plans/$(touch pwned).plan.md", "docs/plans/it's'; touch pwned; '.plan.md"]) {
+        r = sh(name, tools);
+        assert.equal(r.code, 2);
+        assert.ok(!existsSync(join(work, "pwned")));
+      }
+
+      writeFileSync(join(plans, "b.plan.md"), awaiting);
+      r = sh("docs/plans/b.plan.md", join(work, "empty"));
+      assert.equal(r.code, 127);
+      assert.equal(mod.approveError(r), "firespecs not found on PATH: install it with cargo install --path .");
+      assert.equal(readFileSync(join(plans, "b.plan.md"), "utf8"), awaiting);
+
+      // Without one on PATH, the newest local build wins over a stale one.
+      mkdirSync(join(work, "target/release"), { recursive: true });
+      mkdirSync(join(work, "target/debug"), { recursive: true });
+      writeFileSync(join(work, "target/release/firespecs"), "#!/bin/sh\necho stale >&2; exit 2\n", { mode: 0o755 });
+      symlinkSync(bin, join(work, "target/debug/firespecs"));
+      utimesSync(join(work, "target/release/firespecs"), new Date(2020, 0, 1), new Date(2020, 0, 1));
+      r = sh("docs/plans/b.plan.md", join(work, "empty"));
+      assert.equal(r.code, 0, r.stderr);
+
+      assert.equal(mod.approveError({ code: -1, stdout: "", stderr: "" }), "exit -1");
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
   });
 
   test("every plan in docs/plans parses", () => {

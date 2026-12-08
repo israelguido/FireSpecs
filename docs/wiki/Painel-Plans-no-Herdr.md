@@ -72,3 +72,16 @@ No painel:
 - Tickets sem métricas não têm botão.
 
 A lógica do painel tem testes que rodam sem o Herdr: `node herdr/test/panel.test.mjs` (também roda no CI).
+
+## Aprovar um plano pelo painel
+
+Num plano `AWAITING APPROVAL`, o selo do status é um botão:
+
+1. Clique no selo. Ele vira **Aprovar? ✓ ✕**.
+2. ✓ aprova. ✕, Esc ou 5 segundos sem resposta cancelam. Um ✓ que chega logo depois de abrir a confirmação, ou num clique duplo, é ignorado.
+3. O painel roda `firespecs plan approve <plano>` em segundo plano, na raiz do checkout do plano, sem abrir terminal. O selo mostra **Aprovando…** e, em seguida, `APPROVED`.
+4. Se falhar, o selo continua `AWAITING APPROVAL` e o cartão mostra **Não aprovado: <motivo>**. O ✕ da linha esconde a mensagem.
+
+O painel procura o `firespecs` no PATH e, se não achar, usa o build mais novo entre `target/release` e `target/debug` do checkout. Para usar o painel em qualquer repositório, instale o binário com `cargo install --path .`.
+
+A aprovação muda só a linha `Status:` do plano e não faz commit. Faça o commit seguindo o AGENTS.md. Planos de outra máquina não têm o botão.
