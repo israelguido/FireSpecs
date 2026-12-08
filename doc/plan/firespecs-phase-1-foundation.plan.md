@@ -1,0 +1,71 @@
+# Plan: FireSpecs Fase 1 — Foundation
+
+Status: APPROVED 2026-12-08 (somente T1 autorizado)
+Slug: `firespecs-phase-1-foundation`
+
+## Objetivo
+
+Preparar a base do FireSpecs em Rust: binário e biblioteca, CLI, configuração TOML,
+diagnóstico local e CI. O arquivo original `.spec/init/project-phases.md` continua
+sendo a especificação do FireSpecs; este arquivo é a visão da Fase 1 para o painel
+Plans do Herdr. O plano está aguardando aprovação para implementar; este arquivo não dispara agentes.
+
+## Tickets
+
+| # | What it delivers | Satisfies | Blocked by | Owner | Status |
+| --- | --- | --- | --- | --- | --- |
+| T1 | Base Rust, CLI e tipos de erro (F1-T1) | AC-T1.1–3 | — | agent | BLOCKED (AC-T1.1: diretório sem repositório git, Cargo.lock não versionado) |
+| T2 | Configuração TOML tipada e init sem sobrescrever (F1-T2) | AC-T2.1–3 | T1 | agent | TO-DO |
+| T3 | Doctor e testes com fixtures (F1-T3) | AC-T3.1–3 | T2 | agent | TO-DO |
+| T4 | CI com fmt, clippy e cargo test (F1-T4) | AC-T4.1–2 | T1 | agent | TO-DO |
+
+## T1 · Base Rust, CLI e tipos de erro
+
+- **AC-T1.1**: O crate expõe binário `firespecs` e biblioteca; `cargo check --all-targets` passa e o `Cargo.lock` está versionado.
+- **AC-T1.2**: `cargo run -- --help` retorna 0 e lista `init` e `doctor`; argumento inválido retorna 2 com mensagem útil. Subcomandos ainda não implementados não simulam sucesso.
+- **AC-T1.3**: Testes cobrem os códigos do contrato quando aplicáveis: 0 sucesso, 1 falha, 2 configuração/uso inválido, 3 bloqueado. O código 130 é reservado para interrupção quando esse fluxo existir.
+
+### Evidência T1 (2026-12-08, rustc/cargo 1.98.1)
+
+- AC-T1.1 — parcial: `Cargo.toml` define lib `firespecs` (`src/lib.rs`) e bin `firespecs` (`src/main.rs`); `cargo check --all-targets` → exit 0; `Cargo.lock` gerado. **Pendente:** o diretório não é repositório git, então o `Cargo.lock` não está versionado.
+- AC-T1.2 — ok: `cargo run -- --help` → exit 0, lista `init` e `doctor`; `cargo run -- bogus` → exit 2, "unrecognized subcommand 'bogus'"; `init`/`doctor` → exit 1, "`<cmd>` is not implemented yet".
+- AC-T1.3 — ok: `cargo test` → 8 passed, 0 failed (`tests/cli.rs`: valores 0/1/2/3/130 e mapeamento `Error` → código; 130 só reservado).
+- Extras: `cargo fmt --all -- --check` → exit 0; `cargo clippy --all-targets -- -D warnings` → exit 0.
+
+## T2 · Configuração TOML tipada e init seguro
+
+- **AC-T2.1**: Em um repositório temporário vazio, `firespecs init` cria `firespecs.toml` e os modelos da spec nos caminhos esperados. A configuração criada é carregável pelo parser tipado.
+- **AC-T2.2**: Rodar `init` novamente ou rodá-lo com arquivos próprios já presentes preserva o conteúdo byte a byte. Testes cobrem os dois cenários.
+- **AC-T2.3**: Fixtures cobrem TOML válido, malformado e campo com tipo inválido. Entradas inválidas retornam 2 com indicação do arquivo ou campo. Os padrões incluem engine mock, teste obrigatório e `auto_commit = false`.
+
+## T3 · Doctor e fixtures
+
+- **AC-T3.1**: `firespecs doctor` informa separadamente o resultado das checagens de diretório de trabalho, Git, worktree limpa ou explicitamente isolada, executável e versão do engine, credenciais quando aplicáveis e disponibilidade do comando de testes.
+- **AC-T3.2**: Pré-requisito obrigatório ausente retorna 3 e aponta o que corrigir. O engine mock não exige credenciais externas. O diagnóstico não mostra segredos e não executa a suíte de testes do projeto.
+- **AC-T3.3**: A suíte usa repositórios temporários e executáveis simulados para cobrir ambiente válido, dependência ausente e worktree suja. Nenhum teste chama APIs de IA ou depende de conta paga.
+
+## T4 · CI
+
+- **AC-T4.1**: Em checkout limpo, o CI roda `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings` e `cargo test`. Falha em qualquer etapa deixa o check vermelho.
+- **AC-T4.2**: A execução não depende de credenciais de provedores de IA. Para concluir, vincular uma execução verde ao commit avaliado.
+
+## Como usar o progresso
+
+- O plano começa em **0/4** porque nenhum aceite foi verificado nesta conversão. T1 libera T2 e T4; T2 libera T3. T4 pode andar em paralelo com T2/T3, desde que não altere os mesmos arquivos.
+- Use `IN PROGRESS` ao começar e `BLOCKED (motivo)` se precisar parar. O painel associa agentes locais ao ticket pelo nome quando a sessão é auxiliar; use nomes como `t1-base` e `t4-ci`.
+- Só registre `COMPLETE (evidência)` quando o responsável pela revisão confirmar todos os critérios do ticket. A barra lê esse status no Markdown: ela não executa testes nem verifica a evidência por conta própria. Deixe a atualização final com o coordenador para evitar marcações divergentes entre worktrees.
+- Teste visual sem alterar o progresso oficial: numa cópia descartável do repo, confirme que os quatro tickets aparecem e marque um como `COMPLETE (simulação)` para conferir **1/4**. Descarte a cópia ao terminar.
+
+## Fora desta fase
+
+Banco SQLite, integração real com Claude ou Codex, execução de agentes, quality gates
+do orquestrador e dashboard próprio. Nenhuma alteração ao layout do Herdr é necessária
+para preparar este arquivo.
+
+## Referências
+
+- `.spec/init/project-phases.md`: lista original da Fase 1.
+- `project-description.md`: requisitos FR01, FR03, FR10, FR12 e contrato de CLI.
+- `user-stories.md`: US01.
+- `fireloop.toml`: configuração de referência da spec original; o novo nome previsto é `firespecs.toml`.
+- [Receita do layout Plans](https://github.com/FBisca/herdr-app-mods/blob/main/plans/RECIPE.md).
