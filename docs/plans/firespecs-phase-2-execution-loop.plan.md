@@ -32,7 +32,7 @@ estar completo, decisão do usuário em 2026-12-08. A partir daí, cada execuç�
 ## T1 · Leitura do plano
 
 - **AC-T1.1**: Um parser lê o cabeçalho `Status:` e a tabela da seção `## Tickets` (colunas `#`, `What it delivers`, `Satisfies`, `Blocked by`, `Owner`, `Status`). Os status reconhecidos são `TO-DO`, `IN PROGRESS`, `BLOCKED (motivo)` e `COMPLETE (evidência)`. Os planos da Fase 1 e da Fase 2 são lidos sem erro.
-- **AC-T1.2**: O plano vem de `--plan <arquivo>`. Sem a opção, usa o único plano `APPROVED` em `docs/plans/`. Se houver nenhum ou mais de um, retorna 2 e lista os candidatos.
+- **AC-T1.2**: O plano vem de `--plan <arquivo>`. Sem a opção, usa o plano `APPROVED` em `docs/plans/` que tem um ticket `IN PROGRESS`. Se não houver exatamente um, retorna 2 e lista os candidatos.
 - **AC-T1.3**: Fixtures cobrem um plano válido, tabela sem coluna obrigatória, status desconhecido, ID duplicado e dependência para ticket inexistente. Todos os inválidos retornam 2, com o arquivo e a linha.
 
 ## T2 · Histórico em SQLite

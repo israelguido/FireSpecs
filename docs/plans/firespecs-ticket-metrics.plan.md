@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Métricas por ticket
 
-Status: APPROVED 2026-12-08 (nenhum ticket iniciado)
+Status: APPROVED 2026-12-08 (T1 iniciado)
 Slug: `firespecs-ticket-metrics`
 
 ## Objetivo
@@ -22,7 +22,7 @@ escrita e leitura de cache). Assim as métricas funcionam já agora, sem `firesp
 
 | # | What it delivers | Satisfies | Blocked by | Owner | Status |
 | --- | --- | --- | --- | --- | --- |
-| T1 | Seção `## Métricas` no plano: leitura e escrita (M-T1) | AC-T1.1–3 | — | agent | TO-DO |
+| T1 | Seção `## Métricas` no plano: leitura e escrita (M-T1) | AC-T1.1–3 | — | agent | IN PROGRESS |
 | T2 | Coleta de tokens dos logs do Claude Code (M-T2) | AC-T2.1–4 | — | agent | TO-DO |
 | T3 | Tabela de preços e estimativa em USD (M-T3) | AC-T3.1–3 | T2 | agent | TO-DO |
 | T4 | Comandos `firespecs metrics` (M-T4) | AC-T4.1–4 | T1, T2, T3 | agent | TO-DO |
@@ -52,7 +52,7 @@ escrita e leitura de cache). Assim as métricas funcionam já agora, sem `firesp
 
 - **AC-T4.1**: `firespecs metrics start T<n>` registra o início do ticket em `.firespecs/metrics.json` (o diretório recebe um `.gitignore` próprio com `*`). `firespecs metrics stop T<n>` fecha a janela, coleta tokens e custo, pega o commit de `HEAD` (ou `--commit <hash>`) e grava a linha do ticket na seção `## Métricas`.
 - **AC-T4.2**: `firespecs metrics record T<n> --from <ISO> --to <ISO> [--commit <hash>]` grava métricas de uma janela informada, para tickets já concluídos. `firespecs metrics show [--plan]` imprime a tabela com o total do plano.
-- **AC-T4.3**: O plano vem de `--plan <arquivo>` ou do único plano `APPROVED` em `docs/plans/`, como no T1 da Fase 2; ambiguidade retorna 2. `stop` sem `start` correspondente retorna 3 e sugere `record`.
+- **AC-T4.3**: O plano vem de `--plan <arquivo>`. Sem a opção, usa o plano `APPROVED` em `docs/plans/` que tem um ticket `IN PROGRESS`; se não houver exatamente um, retorna 2 e lista os candidatos (mesma regra do AC-T1.2 da Fase 2). `stop` sem `start` correspondente retorna 3 e sugere `record`.
 - **AC-T4.4**: Testes de ponta a ponta com repositório temporário, logs sintéticos e preços de teste cobrem `start`/`stop`, `record`, `show` e os erros. O tempo é medido pelo relógio do sistema e mostrado como `Xh MMm SSs`.
 
 ## T5 · Métricas no painel Plans
