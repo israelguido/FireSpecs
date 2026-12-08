@@ -14,7 +14,6 @@
 
 use std::fmt;
 use std::fs;
-use std::io::Write;
 use std::path::Path;
 
 use crate::error::{Error, Result};
@@ -227,24 +226,7 @@ pub fn upsert(text: &str, origin: &str, row: &MetricsRow) -> Result<String> {
 pub fn write_file(path: &Path, row: &MetricsRow) -> Result<()> {
     let origin = path.display().to_string();
     let updated = upsert(&read_plan(path)?, &origin, row)?;
-    let name = path
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let tmp = path.with_file_name(format!(".{name}.firespecs-tmp"));
-    let result = (|| {
-        let mut file = fs::File::create(&tmp)?;
-        file.write_all(updated.as_bytes())?;
-        file.sync_all()?;
-        if let Ok(meta) = fs::metadata(path) {
-            fs::set_permissions(&tmp, meta.permissions())?;
-        }
-        fs::rename(&tmp, path)
-    })();
-    if result.is_err() {
-        let _ = fs::remove_file(&tmp);
-    }
-    Ok(result?)
+    crate::fsutil::write_atomic(path, updated.as_bytes())
 }
 
 fn read_plan(path: &Path) -> Result<String> {

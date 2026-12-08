@@ -22,6 +22,20 @@ pub enum Command {
     /// Record time, tokens, estimated cost and commit per ticket in the plan.
     #[command(subcommand)]
     Metrics(MetricsCommand),
+    /// Act on a plan in docs/plans/.
+    #[command(subcommand)]
+    Plan(PlanCommand),
+}
+
+/// `firespecs plan` subcommands.
+#[derive(Debug, Clone, PartialEq, Eq, Subcommand)]
+pub enum PlanCommand {
+    /// Approve a plan: its `Status: AWAITING APPROVAL` line becomes
+    /// `Status: APPROVED <today> (nenhum ticket iniciado)`. Does not commit.
+    Approve {
+        /// Plan file, e.g. docs/plans/my-feature.plan.md.
+        file: PathBuf,
+    },
 }
 
 /// `firespecs metrics` subcommands.
