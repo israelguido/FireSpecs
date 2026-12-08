@@ -24,6 +24,12 @@ FireSpecs é uma CLI em Rust que transforma planos em Markdown em trabalho rastr
 
 > **Estado atual:** Fase 1 (fundação) concluída: `init` e `doctor`. A execução de tickets (`run`) e o resumo (`status`) chegam na [Fase 2](docs/plans/firespecs-phase-2-execution-loop.plan.md).
 
+## Documentação
+
+- [Como usar](docs/wiki/Como-usar.md): instalação, primeiro uso, `firespecs.toml`, códigos de saída e worktrees.
+- [Painel Plans no Herdr](docs/wiki/Painel-Plans-no-Herdr.md): acompanhar os planos com barra de progresso.
+- [Fluxo de tickets](docs/wiki/Fluxo-de-tickets.md): de plano aprovado a ticket concluído com evidência.
+
 ## Comandos
 
 | Comando | O que faz | Disponível |
