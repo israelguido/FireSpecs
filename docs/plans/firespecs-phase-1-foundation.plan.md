@@ -1,6 +1,6 @@
 # Plan: FireSpecs Fase 1 — Foundation
 
-Status: APPROVED 2026-12-08 (T1–T4 autorizados)
+Status: COMPLETE 2026-12-08
 Slug: `firespecs-phase-1-foundation`
 
 ## Objetivo
