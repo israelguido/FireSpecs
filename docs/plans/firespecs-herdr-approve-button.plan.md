@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Botão de aprovar no painel Plans
 
-Status: APPROVED 2026-12-08 (T1 a T6 completos, T7 iniciado; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4, T5 e T6 aprovados em 2026-12-08, T7 aprovado pela fila em 2026-12-08)
+Status: COMPLETE 2026-12-08 (T1 a T7 completos; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T7 aprovado pela fila)
 Slug: `firespecs-herdr-approve-button`
 
 ## Objetivo
@@ -36,7 +36,7 @@ apertar Enter (`hc send <terminal> <texto>`).
 | T4 | Aprovação por ticket e fila de execução: `firespecs ticket approve`, `move` e `unapprove` (A-T4) | AC-T4.1–5 | T1 | agent | COMPLETE (commit 867507a, CI run 48161294130 verde; ver Evidência T4) |
 | T5 | Botão de aprovar por ticket e reordenação da fila no painel (A-T5) | AC-T5.1–4 | T2, T4 | agent | COMPLETE (commit 6212ee3, CI run 48165435390 verde; ver Evidência T5) |
 | T6 | Comando `firespecs plan delete` (A-T6) | AC-T6.1–4 | — | agent | COMPLETE (commit d8a2e13, CI run 48166744491 verde; ver Evidência T6) |
-| T7 | Botão de lixeira para apagar o plano no painel (A-T7) | AC-T7.1–4 | T2, T6 | agent | IN PROGRESS |
+| T7 | Botão de lixeira para apagar o plano no painel (A-T7) | AC-T7.1–4 | T2, T6 | agent | COMPLETE (commit e9ff385, CI run 48178971271 verde; ver Evidência T7) |
 
 ## T1 · `firespecs plan approve`
 
@@ -147,6 +147,16 @@ apertar Enter (`hc send <terminal> <texto>`).
 - **AC-T7.2** (revisado em 2026-12-08 a pedido do usuário: em segundo plano, sem terminal): Confirmado, o painel roda `firespecs plan delete <arquivo>` em segundo plano, como no AC-T2.2 revisado, sem `--force`. Quando o comando recusa, nada é apagado e o cartão mostra o motivo e o comando com `--force` para rodar no terminal, se o usuário quiser mesmo.
 - **AC-T7.3**: Depois da exclusão, o painel marca o plano como "apagado localmente" até a exclusão chegar ao `origin/HEAD`, em vez de mostrá-lo como se nada tivesse acontecido.
 - **AC-T7.4** (revisado em 2026-12-08): `herdr-app check` passa. Evidência por capturas (`herdr-app shot`): ícone, confirmação, recusa de plano não commitado no cartão e plano marcado como apagado.
+
+### Evidência T7 (2026-12-08)
+
+- Janela: do pedido do usuário (2026-12-08T22:05:40Z, conferido no log) ao commit `e9ff385` (22:40:53Z). O T7 saiu da fila com `firespecs ticket unapprove` antes de começar, e a fila, vazia, saiu do plano.
+- AC-T7.1 — ok: `trashButton` em `herdr/mods/firespecs-plans/main.js`, com ícone próprio (`trash.svg`, no traço dos ícones do Herdr), apagado, no fim da segunda linha do cartão, abaixo do ↗ e longe do selo ([1-lixeira-nos-planos.png](../evidence/ticket-approve-t7/1-lixeira-nos-planos.png)). O clique mostra "Apagar demo-commitado? ✓ ✕" ([2-confirmacao-apagar.png](../evidence/ticket-approve-t7/2-confirmacao-apagar.png)), no mesmo `confirmBox` do T2 (✕, Esc e 5 s cancelam; ✓ ignora clique duplo).
+- AC-T7.2 — ok (revisado: segundo plano, sem terminal): `runDelete` roda `deleteArgv` = `firespecs plan delete <arquivo>`, nunca com `--force` (teste "the trash button runs firespecs plan delete without --force"). Um plano com mudanças não commitadas foi recusado e ficou intacto; o cartão mostrou "Não apagado: tem mudanças não commitadas… rode no terminal: firespecs plan delete --force docs/plans/demo-alterado.plan.md" ([3-recusa-plano-alterado.png](../evidence/ticket-approve-t7/3-recusa-plano-alterado.png)).
+- AC-T7.3 — ok: o plano commitado foi apagado da árvore de trabalho (`git status`: `D docs/plans/demo-commitado.plan.md`). Como ainda estava no `origin/HEAD`, o painel mostrou "APAGADO LOCALMENTE" e "some do painel quando a exclusão chegar ao origin (push)", sem lixeira e sem botões ([4-apagado-localmente.png](../evidence/ticket-approve-t7/4-apagado-localmente.png)). Depois do commit e do push no repositório de demonstração, o plano saiu do painel ([5-some-depois-do-push.png](../evidence/ticket-approve-t7/5-some-depois-do-push.png)). A marca fica guardada no painel e é descartada quando o plano some ou o arquivo volta (`pruneDeleted`, com teste).
+- AC-T7.4 — ok: `herdr-app check` → passed; capturas 1 a 5 acima. O teste usou um repositório de demonstração no scratchpad, com `origin` próprio e uma aba temporária na space do FireSpecs, para não fazer push de planos falsos no repositório real. Aba e repositório foram removidos depois. O usuário confirmou no painel a recusa e a exclusão.
+- Comandos: `node herdr/test/panel.test.mjs` → 16 passed; `cargo fmt --check` e `clippy -D warnings` → 0; `cargo test` → 110 passed.
+- CI: run [48178971271](https://github.com/israelguido/FireSpecs/actions/runs/48178971271), `headSha e9ff385ffecb8dd6960138f0a8706e4c1def3fe1`, `conclusion: success`, 110 testes Rust e `16 passed` no painel.
 
 ## Como usar o progresso
 
