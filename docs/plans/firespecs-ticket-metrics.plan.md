@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Métricas por ticket
 
-Status: APPROVED 2026-12-08 (T1 iniciado)
+Status: APPROVED 2026-12-08 (T1 completo)
 Slug: `firespecs-ticket-metrics`
 
 ## Objetivo
@@ -22,7 +22,7 @@ escrita e leitura de cache). Assim as métricas funcionam já agora, sem `firesp
 
 | # | What it delivers | Satisfies | Blocked by | Owner | Status |
 | --- | --- | --- | --- | --- | --- |
-| T1 | Seção `## Métricas` no plano: leitura e escrita (M-T1) | AC-T1.1–3 | — | agent | IN PROGRESS |
+| T1 | Seção `## Métricas` no plano: leitura e escrita (M-T1) | AC-T1.1–3 | — | agent | COMPLETE (commit 183c0b4, CI run 48127422454 verde; ver Evidência T1) |
 | T2 | Coleta de tokens dos logs do Claude Code (M-T2) | AC-T2.1–4 | — | agent | TO-DO |
 | T3 | Tabela de preços e estimativa em USD (M-T3) | AC-T3.1–3 | T2 | agent | TO-DO |
 | T4 | Comandos `firespecs metrics` (M-T4) | AC-T4.1–4 | T1, T2, T3 | agent | TO-DO |
@@ -34,6 +34,15 @@ escrita e leitura de cache). Assim as métricas funcionam já agora, sem `firesp
 - **AC-T1.1**: O formato é uma tabela numa seção `## Métricas`, depois de `## Tickets`, com as colunas `#`, `Tempo`, `Tokens`, `Custo (USD)` e `Commit`. Exemplo de linha: `| T1 | 1h 02m 03s | 1.234.567 | ~$3.40 | a1b2c3d |`. Tempo sempre em `Xh MMm SSs`; tokens com separador de milhar; custo com `~` por ser estimativa; commit com 7 caracteres.
 - **AC-T1.2**: A biblioteca lê e grava a seção. Gravar a linha de um ticket cria a seção se ela não existir, substitui só aquela linha e deixa o resto do arquivo igual byte a byte, inclusive a tabela de tickets e os finais de linha. A escrita é atômica (arquivo temporário e `rename`).
 - **AC-T1.3**: Fixtures cobrem plano sem seção, com seção, com linha de ticket inexistente e com valores malformados; inválidos retornam 2 com arquivo e linha. O painel Plans atual continua lendo os planos com a seção nova.
+
+### Evidência T1 (2026-12-08, rustc/cargo 1.98.1)
+
+- Período de trabalho: 2026-12-08T18:03:09Z a 2026-12-08T18:05:18Z (para o T6 calcular as métricas deste ticket).
+- AC-T1.1 — ok: `src/plan_metrics.rs` define a seção `## Métricas` com as colunas `#`, `Tempo`, `Tokens`, `Custo (USD)` e `Commit`. `values_format_as_specified` confere `1h 02m 03s`, `1.234.567`, `~$3.40`, `?` e o commit com 7 caracteres.
+- AC-T1.2 — ok: `upsert_creates_section_after_tickets_and_keeps_the_rest`, `upsert_replaces_only_the_ticket_row`, `upsert_inserts_new_row_in_ticket_order`, `upsert_preserves_crlf_and_trailing_bytes` e `upsert_at_end_of_file_without_trailing_newline` comparam o arquivo inteiro antes e depois. `write_file_is_atomic_and_leaves_no_temp_file` e `write_file_with_invalid_plan_changes_nothing` cobrem a escrita atômica.
+- AC-T1.3 — ok: fixtures em `tests/fixtures/plans/` (`no_metrics`, `with_metrics`, `unknown_ticket`, `malformed_metrics`) e `other_malformed_cases` (tempo, tokens, custo, commit, células, duplicado e colunas). Inválidos → `Error::Usage`/exit 2 com arquivo e linha (ex.: `malformed_metrics.plan.md:15: invalid Tempo … 62 minutes`). `repository_plans_read_without_error` lê todos os planos de `docs/plans/`. Painel: a função `parsePlan` do mod Plans instalado, rodada no Node, lê `with_metrics.plan.md` e `no_metrics.plan.md` com os mesmos tickets e estados.
+- Comandos: `cargo check --all-targets` → 0; `cargo fmt --all -- --check` → 0; `cargo clippy --all-targets -- -D warnings` → 0; `cargo test` → 43 passed, 0 failed (cli 6, config 7, doctor 9, init 5, plan_metrics 16).
+- CI: run [48127422454](https://github.com/israelguido/FireSpecs/actions/runs/48127422454), `headSha 183c0b4815d330267b0f0c0059a97a8e0e4c8649`, `conclusion: success`, mesmos 43 testes no log.
 
 ## T2 · Coleta de tokens dos logs do Claude Code
 
