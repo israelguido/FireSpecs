@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Botão de aprovar no painel Plans
 
-Status: APPROVED 2026-12-08 (T1 a T5 completos, T6 iniciado; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4, T5 e T6 aprovados em 2026-12-08, T7 aprovado pela fila em 2026-12-08)
+Status: APPROVED 2026-12-08 (T1 a T6 completos; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4, T5 e T6 aprovados em 2026-12-08, T7 aprovado pela fila em 2026-12-08)
 Slug: `firespecs-herdr-approve-button`
 
 ## Objetivo
@@ -35,7 +35,7 @@ apertar Enter (`hc send <terminal> <texto>`).
 | T3 | Modo "enviar ao agente" (A-T3) | AC-T3.1–3 | T2 | agent | COMPLETE (commit ec2dcf9, CI run 48153895559 verde; ver Evidência T3) |
 | T4 | Aprovação por ticket e fila de execução: `firespecs ticket approve`, `move` e `unapprove` (A-T4) | AC-T4.1–5 | T1 | agent | COMPLETE (commit 867507a, CI run 48161294130 verde; ver Evidência T4) |
 | T5 | Botão de aprovar por ticket e reordenação da fila no painel (A-T5) | AC-T5.1–4 | T2, T4 | agent | COMPLETE (commit 6212ee3, CI run 48165435390 verde; ver Evidência T5) |
-| T6 | Comando `firespecs plan delete` (A-T6) | AC-T6.1–4 | — | agent | IN PROGRESS |
+| T6 | Comando `firespecs plan delete` (A-T6) | AC-T6.1–4 | — | agent | COMPLETE (commit d8a2e13, CI run 48166744491 verde; ver Evidência T6) |
 | T7 | Botão de lixeira para apagar o plano no painel (A-T7) | AC-T7.1–4 | T2, T6 | agent | TO-DO |
 
 ## Fila
@@ -134,6 +134,16 @@ apertar Enter (`hc send <terminal> <texto>`).
 - **AC-T6.2**: O comando recusa, com 2 e o motivo, quando apagar não teria volta pelo git: arquivo nunca commitado ou com mudanças não commitadas. Também recusa quando algum ticket está `IN PROGRESS`. `--force` passa por cima dessas recusas, mas só pelo terminal: o painel nunca o usa.
 - **AC-T6.3**: Antes de apagar, o comando lista os arquivos do repositório que citam o slug ou o nome do plano (outros planos, `docs/wiki/`, `README.md`). Isso é só aviso: não impede a exclusão. A saída também diz que o plano só some do painel depois que a exclusão chegar ao `origin/HEAD`, porque o painel também lê os planos de lá. Depois de apagar, mostra o commit de onde o arquivo pode ser recuperado (`git restore --source <commit>`).
 - **AC-T6.4**: Testes com repositórios git temporários cobrem exclusão normal, plano fora de `docs/plans/`, link simbólico, arquivo não commitado, arquivo alterado, ticket `IN PROGRESS`, `--force` e a lista de citações.
+
+### Evidência T6 (2026-12-08)
+
+- Janela: do pedido do usuário (2026-12-08T21:32:48Z, conferido no log) ao commit `d8a2e13` (21:34:30Z). Antes de começar, o T6 saiu da fila com `firespecs ticket unapprove`, conforme a regra da fila no `AGENTS.md`. O usuário tinha posto T6 e T7 na fila pelo painel.
+- AC-T6.1 — ok: `delete` e `run_delete` em `src/plan.rs`. Apaga só da árvore de trabalho; o teste confere `git status` = `D docs/plans/demo.plan.md`, sem commit. Caminhos fora de `docs/plans/`, sem `.plan.md`, com `../` ou inexistentes → 2. Links simbólicos → 2, inclusive com `--force` e mesmo quando apontam para dentro, para nunca apagar o alvo de um link (`paths_outside_docs_plans_and_symlinks_exit_2_and_delete_nothing`).
+- AC-T6.2 — ok: recusa com 2 e o motivo quando o arquivo nunca foi commitado, tem mudanças não commitadas ou está fora de um repositório git, e quando há ticket `IN PROGRESS`. A mensagem diz como fazer pelo terminal (`--force`). `--force` passa por cima e avisa quando o git não tem cópia ("cannot be undone"). O painel nunca usará `--force` (T7). No repositório real, o próprio plano deste ticket foi recusado pelos dois motivos ("uncommitted changes" e "ticket T6 is IN PROGRESS"), e o arquivo ficou intacto.
+- AC-T6.3 — ok: lista os arquivos rastreados que citam o slug ou o nome do arquivo (`git grep -F`), sem bloquear a exclusão (`lists_the_files_that_mention_the_plan`). Avisa que o painel também lê o `origin/HEAD` e mostra `git restore --source <commit> -- <arquivo>`, que o teste executa e com o qual recupera o conteúdo idêntico.
+- AC-T6.4 — ok: 7 testes em `tests/plan_delete.rs` com repositórios git temporários: exclusão normal com restauração, lista de citações, caminhos e links recusados, não commitado, alterado, `IN PROGRESS`, `--force` e fora de repositório.
+- Comandos: `cargo fmt --all -- --check` → 0; `cargo clippy --all-targets -- -D warnings` → 0; `cargo test` → 110 passed, 0 failed; `node herdr/test/panel.test.mjs` → 14 passed.
+- CI: run [48166744491](https://github.com/israelguido/FireSpecs/actions/runs/48166744491), `headSha d8a2e1393d4bae5aaf50c676495bd88831f767ea`, `conclusion: success`, 110 testes Rust e `14 passed` no painel.
 
 ## T7 · Botão de lixeira no painel
 
