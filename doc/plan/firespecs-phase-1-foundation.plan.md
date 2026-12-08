@@ -14,7 +14,7 @@ Plans do Herdr. O plano está aguardando aprovação para implementar; este arqu
 
 | # | What it delivers | Satisfies | Blocked by | Owner | Status |
 | --- | --- | --- | --- | --- | --- |
-| T1 | Base Rust, CLI e tipos de erro (F1-T1) | AC-T1.1–3 | — | agent | BLOCKED (AC-T1.1: diretório sem repositório git, Cargo.lock não versionado) |
+| T1 | Base Rust, CLI e tipos de erro (F1-T1) | AC-T1.1–3 | — | agent | COMPLETE (commit 5f01c46; check/fmt/clippy ok, cargo test 8/8; ver Evidência T1) |
 | T2 | Configuração TOML tipada e init sem sobrescrever (F1-T2) | AC-T2.1–3 | T1 | agent | TO-DO |
 | T3 | Doctor e testes com fixtures (F1-T3) | AC-T3.1–3 | T2 | agent | TO-DO |
 | T4 | CI com fmt, clippy e cargo test (F1-T4) | AC-T4.1–2 | T1 | agent | TO-DO |
@@ -27,7 +27,7 @@ Plans do Herdr. O plano está aguardando aprovação para implementar; este arqu
 
 ### Evidência T1 (2026-12-08, rustc/cargo 1.98.1)
 
-- AC-T1.1 — parcial: `Cargo.toml` define lib `firespecs` (`src/lib.rs`) e bin `firespecs` (`src/main.rs`); `cargo check --all-targets` → exit 0; `Cargo.lock` gerado. **Pendente:** o diretório não é repositório git, então o `Cargo.lock` não está versionado.
+- AC-T1.1 — ok: `Cargo.toml` define lib `firespecs` (`src/lib.rs`) e bin `firespecs` (`src/main.rs`); `cargo check --all-targets` → exit 0; `Cargo.lock` versionado no commit `5f01c46` (`git ls-files --error-unmatch Cargo.lock` ok). Repositório git criado em 2026-12-08 com autorização do usuário; verificações refeitas sobre o estado commitado.
 - AC-T1.2 — ok: `cargo run -- --help` → exit 0, lista `init` e `doctor`; `cargo run -- bogus` → exit 2, "unrecognized subcommand 'bogus'"; `init`/`doctor` → exit 1, "`<cmd>` is not implemented yet".
 - AC-T1.3 — ok: `cargo test` → 8 passed, 0 failed (`tests/cli.rs`: valores 0/1/2/3/130 e mapeamento `Error` → código; 130 só reservado).
 - Extras: `cargo fmt --all -- --check` → exit 0; `cargo clippy --all-targets -- -D warnings` → exit 0.
