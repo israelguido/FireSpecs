@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Botão de aprovar no painel Plans
 
-Status: APPROVED 2026-12-08 (T1 completo, T2 iniciado; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4, T5 e T6 aprovados em 2026-12-08, T7 aguarda aprovação)
+Status: APPROVED 2026-12-08 (T1 e T2 completos; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4, T5 e T6 aprovados em 2026-12-08, T7 aguarda aprovação)
 Slug: `firespecs-herdr-approve-button`
 
 ## Objetivo
@@ -31,7 +31,7 @@ apertar Enter (`hc send <terminal> <texto>`).
 | # | What it delivers | Satisfies | Blocked by | Owner | Status |
 | --- | --- | --- | --- | --- | --- |
 | T1 | Comando `firespecs plan approve` (A-T1) | AC-T1.1–3 | — | agent | COMPLETE (commit e9b16eb, CI run 48140811521 verde; ver Evidência T1) |
-| T2 | Botão de aprovar com confirmação no painel (A-T2) | AC-T2.1–4 | T1 | agent | IN PROGRESS |
+| T2 | Botão de aprovar com confirmação no painel (A-T2) | AC-T2.1–4 | T1 | agent | COMPLETE (commit e232178, CI run 48147889404 verde; ver Evidência T2) |
 | T3 | Modo "enviar ao agente" (A-T3) | AC-T3.1–3 | T2 | agent | TO-DO |
 | T4 | Aprovação por ticket e fila de execução: `firespecs ticket approve`, `move` e `unapprove` (A-T4) | AC-T4.1–5 | T1 | agent | TO-DO |
 | T5 | Botão de aprovar por ticket e reordenação da fila no painel (A-T5) | AC-T5.1–4 | T2, T4 | agent | TO-DO |
@@ -60,6 +60,17 @@ apertar Enter (`hc send <terminal> <texto>`).
 - **AC-T2.2** (revisado em 2026-12-08 a pedido do usuário: sem terminal): Confirmado, o painel roda `firespecs plan approve <arquivo do plano>` em segundo plano (`exec` do Herdr), na raiz do checkout do plano, sem abrir terminal nem aba. Enquanto roda, o selo mostra "Aprovando…".
 - **AC-T2.3** (revisado em 2026-12-08): Depois da aprovação, o selo passa a `APPROVED` sozinho, pela releitura do painel. Se o comando falhar (ou o `firespecs` não for encontrado), o selo continua `AWAITING APPROVAL` e o cartão mostra uma linha "Não aprovado: <motivo>", que some no ✕ ou numa nova tentativa.
 - **AC-T2.4** (revisado em 2026-12-08): `herdr-app check` passa. Evidência por capturas (`herdr-app shot`): selo clicável, confirmação, "Aprovando…" ou o selo `APPROVED` depois, e a linha de erro num plano que falha.
+
+### Evidência T2 (2026-12-08)
+
+- Janela: do pedido do usuário (2026-12-08T19:21:28Z, conferido no log) ao commit `e232178` (19:56:08Z).
+- Mudança no meio do ticket: a primeira versão abria um terminal numa aba nova. Ela funcionou, mas deixava abas abertas e, na primeira tentativa, rodou um binário antigo sem `plan`. O usuário pediu que o painel só aprovasse, sem terminal, e AC-T2.2 a AC-T2.4 foram revisados. A versão final usa o `exec` do Herdr; as três abas que tinham sobrado foram fechadas.
+- AC-T2.1 — ok: `statusBadge` em `herdr/mods/firespecs-plans/main.js`. Clique no selo → "Aprovar? ✓ ✕" ([2-confirmacao.png](../evidence/ticket-approve-t2/2-confirmacao.png)). O usuário confirmou no painel que esperar 5 s, Esc e ✕ cancelam sem aprovar. `APPROVED` e `COMPLETE` não são clicáveis (`approvable`), nem planos de outra máquina. Um ✓ em clique duplo ou antes de 600 ms é ignorado (`confirmArmed`).
+- AC-T2.2 — ok: o ✓ roda `sh -c APPROVE_SH firespecs-approve <plano>` com `exec`, no checkout do plano. Nenhuma aba abriu: depois dos testes, `hc ls --all` não lista nenhum terminal `approve`. O caminho vai como `$1`: dois nomes com `$(…)` e aspas não executaram nada no teste.
+- AC-T2.3 — ok: o plano de demonstração `zz-demo-aprovar.plan.md` passou a `Status: APPROVED 2026-12-08 (nenhum ticket iniciado)` e o selo mudou sozinho ([4-aprovado.png](../evidence/ticket-approve-t2/4-aprovado.png)). Com os binários sem permissão de execução, o selo ficou `AWAITING APPROVAL` com "Não aprovado: firespecs not found on PATH…" ([3-erro-no-cartao.png](../evidence/ticket-approve-t2/3-erro-no-cartao.png)), e o arquivo ficou intacto. O plano de demonstração foi apagado depois.
+- AC-T2.4 — ok: `herdr-app check` → "check passed". Capturas: [1-selo-clicavel.png](../evidence/ticket-approve-t2/1-selo-clicavel.png) e as três acima. `node herdr/test/panel.test.mjs` → 10 passed; os testes novos cobrem quem é aprovável, o script contra o binário real (aprova, recusa `COMPLETE` com a mensagem curta, binário ausente → 127, build mais novo vence o antigo) e o `confirmArmed`.
+- Comandos: `cargo fmt --all -- --check` → 0; `cargo clippy --all-targets -- -D warnings` → 0; `cargo test` → 92 passed, 0 failed.
+- CI: run [48147889404](https://github.com/israelguido/FireSpecs/actions/runs/48147889404), `headSha e232178f62d5e86e2bf6f539a1626e3aa4617bf6`, `conclusion: success`, 92 testes Rust e `10 passed` no painel.
 
 ## T3 · Modo "enviar ao agente"
 
