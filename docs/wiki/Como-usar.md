@@ -38,7 +38,7 @@ Faça o commit antes do `doctor`: com alterações pendentes no checkout princip
 [ok  ] working directory: /caminho/do/projeto (firespecs.toml loaded)
 [ok  ] git: git version 2.56.1 (/usr/bin/git)
 [ok  ] worktree: clean (main checkout)
-[ok  ] engine: mock (built-in, firespecs 0.1.0)
+[ok  ] engine: mock (built-in, firespecs 0.2.0)
 [ok  ] credentials: not required for the mock engine
 [ok  ] test command: `cargo` found at /home/voce/.cargo/bin/cargo (not run)
 ```

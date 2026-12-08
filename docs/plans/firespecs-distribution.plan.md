@@ -38,7 +38,7 @@ Ao fim do plano:
 ## T2 · Instalador de uma linha
 
 - **AC-T2.1**: `install.sh` na raiz do repositório. `curl -fsSL https://raw.githubusercontent.com/israelguido/FireSpecs/master/install.sh | sh` detecta o sistema e a arquitetura, baixa o arquivo da última release, confere o SHA-256 com o `SHA256SUMS` e instala em `~/.local/bin/firespecs`. Não usa `sudo` nem altera arquivos de configuração do shell.
-- **AC-T2.2**: `FIRESPECS_VERSION=v0.2.0` fixa a versão e `FIRESPECS_INSTALL_DIR` troca a pasta. Rodar de novo atualiza. A troca do binário é atômica, e um checksum que não confere aborta sem tocar no binário instalado.
+- **AC-T2.2**: `FIRESPECS_VERSION=v0.3.0` fixa a versão e `FIRESPECS_INSTALL_DIR` troca a pasta. Rodar de novo atualiza. A troca do binário é atômica, e um checksum que não confere aborta sem tocar no binário instalado.
 - **AC-T2.3**: Se a pasta não estiver no PATH, o script termina dizendo a linha exata a acrescentar ao shell do usuário, mas não a acrescenta sozinho. No fim, mostra `firespecs --version`.
 - **AC-T2.4**: `install.ps1` faz o mesmo no Windows (`irm …/install.ps1 | iex`), instalando em `%LOCALAPPDATA%\firespecs\bin`.
 - **AC-T2.5**: Testes no CI rodam o `install.sh` contra uma release falsa servida localmente: instalação, atualização, versão fixada, checksum errado (aborta sem trocar nada) e sistema não suportado (sai com 2 e explica).
@@ -52,7 +52,7 @@ Ao fim do plano:
 
 ## T4 · `doctor` mostra o PATH e a versão
 
-- **AC-T4.1**: Nova linha no `doctor`: `firespecs: 0.2.0 (/home/…/.local/bin/firespecs)`, com o caminho do binário em execução e se é o mesmo que o `firespecs` do PATH.
+- **AC-T4.1**: Nova linha no `doctor`: `firespecs: 0.3.0 (/home/…/.local/bin/firespecs)`, com o caminho do binário em execução e se é o mesmo que o `firespecs` do PATH.
 - **AC-T4.2**: Se o comando não está no PATH, ou o do PATH é outro binário, a linha vira aviso (não falha) com a correção: a linha do instalador ou o ajuste do PATH.
 - **AC-T4.3**: Testes cobrem os três casos: no PATH e igual; fora do PATH; outro binário no PATH.
 
@@ -60,7 +60,7 @@ Ao fim do plano:
 
 - **AC-T5.1**: O README começa pela instalação de uma linha e pelo `firespecs init` num projeto qualquer; compilar do código-fonte passa para uma seção depois. Nova página na wiki, `docs/wiki/Instalacao.md`, com atualização, desinstalação (apagar o binário) e solução de problemas de PATH.
 - **AC-T5.2**: O `AGENTS.md` ganha uma regra para agentes de qualquer modelo: usar `firespecs` do PATH; se o comando não existir, avisar e propor o instalador, em vez de compilar por conta própria.
-- **AC-T5.3**: Com aprovação explícita do usuário, `Cargo.toml` vai para `0.2.0` e a tag `v0.2.0` é criada e enviada. A release sai com os 5 binários e o `SHA256SUMS`.
+- **AC-T5.3** (número ajustado em 2026-12-08: a `v0.2.0` saiu antes, com o botão de aprovar): Com aprovação explícita do usuário, `Cargo.toml` vai para `0.3.0` e a tag `v0.3.0` é criada e enviada. A release sai com os 5 binários e o `SHA256SUMS`.
 - **AC-T5.4**: Evidência de ponta a ponta numa máquina limpa (contêiner Linux sem Rust): instalador de uma linha → `firespecs --version` → `firespecs init` num projeto Node de exemplo → `firespecs doctor`, com a saída de cada passo.
 
 ## Fora do escopo
