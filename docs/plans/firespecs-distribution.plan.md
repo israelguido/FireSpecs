@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Instalar uma vez e usar em qualquer projeto
 
-Status: AWAITING APPROVAL 2026-12-08
+Status: APPROVED 2026-12-08 (nenhum ticket iniciado)
 Slug: `firespecs-distribution`
 
 ## Objetivo
