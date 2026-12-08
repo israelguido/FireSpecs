@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Botão de aprovar no painel Plans
 
-Status: APPROVED 2026-12-08 (nenhum ticket iniciado)
+Status: APPROVED 2026-12-08 (nenhum ticket iniciado; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4 aprovado em 2026-12-08, T5 a T7 aguardam aprovação)
 Slug: `firespecs-herdr-approve-button`
 
 ## Objetivo
@@ -9,6 +9,14 @@ Aprovar um plano direto do painel Plans do Herdr: o selo `AWAITING APPROVAL`
 vira um botão que, depois de uma confirmação, manda o comando de aprovação para
 um terminal. A aprovação continua explícita (é um clique do usuário, confirmado)
 e fica registrada no plano como hoje.
+
+Além do plano inteiro, cada ticket também ganha um botão de aprovar. A ordem dos
+cliques define uma **fila de execução** no próprio plano, e essa fila pode ser
+reordenada. Com isso o usuário escolhe a ordem em que os tickets são feitos e
+pode mudá-la quando a prioridade mudar, sem editar o plano à mão.
+
+Cada plano também ganha um botão de lixeira 🗑 que apaga o arquivo `.md` do
+plano, depois de uma confirmação.
 
 Ordem: este plano depende do fork do painel feito no T5 de
 `firespecs-ticket-metrics` (`herdr/mods/firespecs-plans/`). Os tickets que mexem
@@ -25,6 +33,10 @@ apertar Enter (`hc send <terminal> <texto>`).
 | T1 | Comando `firespecs plan approve` (A-T1) | AC-T1.1–3 | — | agent | TO-DO |
 | T2 | Botão de aprovar com confirmação no painel (A-T2) | AC-T2.1–4 | T1 | agent | TO-DO |
 | T3 | Modo "enviar ao agente" (A-T3) | AC-T3.1–3 | T2 | agent | TO-DO |
+| T4 | Aprovação por ticket e fila de execução: `firespecs ticket approve`, `move` e `unapprove` (A-T4) | AC-T4.1–5 | T1 | agent | TO-DO |
+| T5 | Botão de aprovar por ticket e reordenação da fila no painel (A-T5) | AC-T5.1–4 | T2, T4 | agent | TO-DO |
+| T6 | Comando `firespecs plan delete` (A-T6) | AC-T6.1–4 | — | agent | TO-DO |
+| T7 | Botão de lixeira para apagar o plano no painel (A-T7) | AC-T7.1–4 | T2, T6 | agent | TO-DO |
 
 ## T1 · `firespecs plan approve`
 
@@ -45,17 +57,51 @@ apertar Enter (`hc send <terminal> <texto>`).
 - **AC-T3.2**: O agente de destino é o líder do plano (o pai dos workers ligados a ele) ou, sem líder, o único agente da space no repositório. Com zero ou mais de um candidato, o botão não envia nada e mostra o motivo no painel.
 - **AC-T3.3**: Evidência por captura da mensagem chegando ao terminal do agente e do selo mudando depois. Nada é enviado sem a confirmação do AC-T2.1.
 
+## T4 · Aprovação por ticket e fila de execução
+
+- **AC-T4.1**: `firespecs ticket approve <plano> <T#>` acrescenta o ticket ao fim de uma seção `## Fila`, que fica logo depois da tabela `## Tickets` (antes de `## Métricas`, se essa seção existir) e é criada quando não existe. Cada linha tem o formato `1. T3 — aprovado 2026-12-08`. Só a seção `## Fila` muda. A tabela de tickets e o resto do arquivo ficam iguais byte a byte, e a escrita é atômica. O comando não faz commit.
+- **AC-T4.2**: Só há aprovação por ticket com o plano `APPROVED`, e só para ticket `TO-DO` ou `BLOCKED`. Ticket que já está na fila retorna 0 sem mudar nada. Plano em outro status, ticket inexistente ou ticket `IN PROGRESS`/`COMPLETE` retornam 2 com o motivo.
+- **AC-T4.3**: `firespecs ticket move <plano> <T#> --to <posição>` muda a posição do ticket na fila e renumera as linhas. `firespecs ticket unapprove <plano> <T#>` tira o ticket da fila. A ordem respeita a coluna `Blocked by`: um ticket não pode ficar à frente de um bloqueador que ainda não está `COMPLETE`. Quando isso acontece, o comando retorna 2 e diz qual é o bloqueador. Para inverter uma dependência de verdade, o caminho é mudar o `Blocked by` no plano, com aprovação.
+- **AC-T4.4**: O `AGENTS.md` ganha a regra da fila. Ticket na fila conta como ticket atribuído. O agente começa só o primeiro da fila cujas dependências estão `COMPLETE`, e nenhum outro. Ao começar, o ticket sai da fila e passa a `IN PROGRESS` na tabela. Sem fila, vale a atribuição por mensagem, como hoje. O painel Plans original continua lendo planos com a seção `## Fila`.
+- **AC-T4.5**: Testes com planos temporários cobrem aprovar, aprovar de novo, plano não aprovado, ticket inexistente ou já iniciado, mover para cima e para baixo, mover à frente de um bloqueador (recusado), remover, CRLF e convivência com `## Métricas`.
+
+## T5 · Botão de aprovar por ticket no painel
+
+- **AC-T5.1**: No fork `firespecs-plans`, com o plano `APPROVED`, cada ticket `TO-DO` ou `BLOCKED` fora da fila mostra um botão "Aprovar". Ele usa a mesma confirmação do AC-T2.1 ("Aprovar T3? ✓ ✕"; ✕, Esc ou 5 segundos cancelam). Confirmado, abre um terminal com `firespecs ticket approve <plano> <T#>`, como no AC-T2.2. Tickets `IN PROGRESS` e `COMPLETE` não têm botão.
+- **AC-T5.2**: Tickets na fila mostram a posição (`#1`, `#2`…) e os botões ↑, ↓ e ✕. ↑ e ↓ rodam `firespecs ticket move`. ✕ pede confirmação e roda `firespecs ticket unapprove`. A primeira posição não mostra ↑ e a última não mostra ↓.
+- **AC-T5.3**: A fila e os botões se atualizam pela releitura do painel (em até 20 s, ou na hora pelo ↻). Quando o comando recusa (por exemplo, ao passar à frente de um bloqueador), a fila não muda e o terminal mostra o motivo.
+- **AC-T5.4**: `herdr-app check` passa. Evidência por capturas (`herdr-app shot`): botão no ticket, confirmação, ticket na fila com posição, reordenação com ↑/↓ e recusa por dependência.
+
+## T6 · `firespecs plan delete`
+
+- **AC-T6.1**: `firespecs plan delete <arquivo>` apaga o arquivo do plano da árvore de trabalho. Não faz commit nem push: o resto do fluxo segue o `AGENTS.md`. Só aceita arquivo em `docs/plans/` terminado em `.plan.md`; qualquer outro caminho, inclusive link simbólico que aponte para fora, retorna 2 e não apaga nada.
+- **AC-T6.2**: O comando recusa, com 2 e o motivo, quando apagar não teria volta pelo git: arquivo nunca commitado ou com mudanças não commitadas. Também recusa quando algum ticket está `IN PROGRESS`. `--force` passa por cima dessas recusas, mas só pelo terminal: o painel nunca o usa.
+- **AC-T6.3**: Antes de apagar, o comando lista os arquivos do repositório que citam o slug ou o nome do plano (outros planos, `docs/wiki/`, `README.md`). Isso é só aviso: não impede a exclusão. A saída também diz que o plano só some do painel depois que a exclusão chegar ao `origin/HEAD`, porque o painel também lê os planos de lá. Depois de apagar, mostra o commit de onde o arquivo pode ser recuperado (`git restore --source <commit>`).
+- **AC-T6.4**: Testes com repositórios git temporários cobrem exclusão normal, plano fora de `docs/plans/`, link simbólico, arquivo não commitado, arquivo alterado, ticket `IN PROGRESS`, `--force` e a lista de citações.
+
+## T7 · Botão de lixeira no painel
+
+- **AC-T7.1**: No fork `firespecs-plans`, cada plano mostra um ícone de lixeira 🗑 discreto, longe dos botões de aprovar, para evitar clique por engano. O primeiro clique troca o ícone por "Apagar <slug>? ✓ ✕"; só o ✓ executa; ✕, Esc ou 5 segundos cancelam.
+- **AC-T7.2**: Confirmado, o painel abre um terminal com `firespecs plan delete <arquivo>`, como no AC-T2.2, sem `--force`. Quando o comando recusa, nada é apagado e o terminal mostra o motivo e como fazer pelo terminal, se o usuário quiser mesmo.
+- **AC-T7.3**: Depois da exclusão, o painel marca o plano como "apagado localmente" até a exclusão chegar ao `origin/HEAD`, em vez de mostrá-lo como se nada tivesse acontecido.
+- **AC-T7.4**: `herdr-app check` passa. Evidência por capturas (`herdr-app shot`): ícone, confirmação, terminal com a saída, recusa de plano não commitado e plano marcado como apagado.
+
 ## Como usar o progresso
 
-- O plano começa em **0/3**. T1 pode começar logo após a aprovação; T2 e T3 dependem do fork do painel (T5 de `firespecs-ticket-metrics`).
+- O plano começa em **0/7**. T1 e T6 podem começar logo após a aprovação, e T4 depois do T1. T2, T3, T5 e T7 dependem do fork do painel (T5 de `firespecs-ticket-metrics`).
 - Tickets com código Rust só fecham com `cargo check --all-targets`, `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings` e `cargo test` passando e o CI verde no commit do ticket.
 
 ## Fora deste plano
 
-Aprovar tickets individuais pelo painel, iniciar tickets pelo painel, rejeitar ou
-arquivar planos e qualquer ação no Maestri ou no Orca.
+Iniciar tickets pelo painel (aprovar põe o ticket na fila; quem começa é o
+agente, seguindo o `AGENTS.md`), enviar a aprovação de ticket ao agente com
+`hc send` (pode virar uma extensão do T3), rejeitar ou arquivar planos (apagar
+está no T6 e no T7), apagar pelo painel com `--force`, fazer commit ou push da
+exclusão e
+qualquer ação no Maestri ou no Orca.
 
 ## Referências
 
 - `docs/plans/firespecs-ticket-metrics.plan.md`: T5 cria o fork `herdr/mods/firespecs-plans/`.
-- `AGENTS.md`: aprovação explícita e regras de status.
+- `AGENTS.md`: aprovação explícita e regras de status; o T4 acrescenta a regra da fila.
+- `docs/plans/firespecs-phase-2-execution-loop.plan.md`: o `firespecs run` da Fase 2 pode passar a ler a `## Fila` para escolher o ticket; isso fica para um ajuste daquele plano.
