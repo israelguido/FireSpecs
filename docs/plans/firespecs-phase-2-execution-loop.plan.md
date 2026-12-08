@@ -14,6 +14,10 @@ O escopo foi escolhido pelo usuário em 2026-12-08. A spec original
 (`.spec/init/project-phases.md`) não está no repositório; se ela aparecer e
 divergir deste plano, a divergência deve ser apontada antes de seguir.
 
+Ordem: este plano começa depois de `firespecs-ticket-metrics` (métricas por ticket)
+estar completo, decisão do usuário em 2026-12-08. A partir daí, cada execução do
+`run` grava tempo, tokens, custo e commit com os módulos daquele plano.
+
 ## Tickets
 
 | # | What it delivers | Satisfies | Blocked by | Owner | Status |
