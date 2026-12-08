@@ -19,6 +19,30 @@ Plans do Herdr. O plano está aguardando aprovação para implementar; este arqu
 | T3 | Doctor e testes com fixtures (F1-T3) | AC-T3.1–3 | T2 | agent | COMPLETE (check/fmt/clippy ok, cargo test 27/27; ver Evidência T3) |
 | T4 | CI com fmt, clippy e cargo test (F1-T4) | AC-T4.1–2 | T1 | agent | COMPLETE (CI verde no commit 6e9b261, run 48108368179; ver Evidência T4) |
 
+## Métricas
+
+| # | Tempo | Tokens | Custo (USD) | Commit |
+| --- | --- | --- | --- | --- |
+| T1 | 0h 02m 40s | 598.926 | ~$0.41 | 5f01c46 |
+| T2 | 0h 02m 51s | 617.268 | ~$0.54 | 77a8b03 |
+| T3 | 0h 25m 56s | 1.017.291 | ~$0.72 | 058ec90 |
+| T4 | 0h 19m 30s | 1.475.928 | ~$0.48 | 6e9b261 |
+
+## Como as métricas foram medidas
+
+Registradas depois, em 2026-12-08, com `firespecs metrics record` (ticket T6 de `firespecs-ticket-metrics`). A fonte são os logs reais do Claude Code desta máquina. Os valores são **estimativas**.
+
+- **Janela:** do horário do pedido do usuário que liberou o ticket (no log da sessão) até o commit que marcou o ticket como `COMPLETE`. A Fase 1 foi feita numa única sessão, então cada janela inclui também o que aconteceu nela: perguntas, criação do repositório e outros commits.
+- **Commit:** o commit de código do ticket.
+- **Custo:** preços de tabela da API conferidos em 2026-12-08 (ver `src/pricing.rs`). Planos por assinatura não cobram por token.
+
+| # | Janela (UTC) | Como foi definida |
+| --- | --- | --- |
+| T1 | 15:41:12 – 15:43:52 | Pedido de aprovação do T1 → commit `1627659` (T1 COMPLETE) |
+| T2 | 15:46:52 – 15:49:43 | "pode iniciar a tarefa T2" → commit `77a8b03` |
+| T3 | 15:50:49 – 16:16:45 | "pode iniciar a tarefa T3" → commit `058ec90`; inclui a pergunta sobre as ACs restantes |
+| T4 | 16:20:14 – 16:39:44 | Liberação do T4 → commit `ed181b1` (T4 COMPLETE); inclui a criação do repositório no GitHub |
+
 ## T1 · Base Rust, CLI e tipos de erro
 
 - **AC-T1.1**: O crate expõe binário `firespecs` e biblioteca; `cargo check --all-targets` passa e o `Cargo.lock` está versionado.

@@ -326,10 +326,16 @@ export default class Plans extends View {
     return plan.tickets.some((tk) => tk.metrics && this.ticketMetricsOpen(plan, tk.id));
   }
 
-  togglePlanMetrics(plan, cx) {
-    const show = !this.anyMetricsOpen(plan);
+  // On a folded card nothing is visible, so the button opens the card and shows every ticket's
+  // metrics instead of folding what can't be seen.
+  togglePlanMetrics(plan, cardOpen, cx) {
+    const show = !cardOpen || !this.anyMetricsOpen(plan);
     for (const k of Object.keys(this.metricsOpen)) if (k.startsWith(`${plan.key}#`)) delete this.metricsOpen[k];
     this.metricsOpen[plan.key] = show;
+    if (!cardOpen) {
+      this.open[plan.key] = true;
+      localStorage.setItem("open", JSON.stringify(this.open));
+    }
     this.saveMetricsOpen(cx);
   }
 
@@ -488,7 +494,7 @@ export default class Plans extends View {
           .child("↗")))
       .child(div().pl(18).text_size(11).text_color(t.dim).truncate().child(summary))
       .when(Boolean(totals), (el) => el.child(h_flex().pl(18).pt(4).gap(4).items_center()
-        .child(this.metricsArrow(`plan-mx-${plan.key}`, this.anyMetricsOpen(plan), t, (cx) => this.togglePlanMetrics(plan, cx)))
+        .child(this.metricsArrow(`plan-mx-${plan.key}`, open && this.anyMetricsOpen(plan), t, (cx) => this.togglePlanMetrics(plan, open, cx)))
         .child(div().px(2).text_size(11).font_semibold().text_color(t.muted).child("Total"))
         .children(this.metricsPills(totals.secs, totals.count, totals.cost, t))))
       .child(div().pl(18).child(this.progress(plan, t)))

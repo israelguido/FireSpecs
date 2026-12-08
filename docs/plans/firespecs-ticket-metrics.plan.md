@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Métricas por ticket
 
-Status: APPROVED 2026-12-08 (T1 a T5 completos)
+Status: APPROVED 2026-12-08 (T1 a T5 completos, T6 iniciado)
 Slug: `firespecs-ticket-metrics`
 
 ## Objetivo
@@ -27,7 +27,17 @@ escrita e leitura de cache). Assim as métricas funcionam já agora, sem `firesp
 | T3 | Tabela de preços e estimativa em USD (M-T3) | AC-T3.1–3 | T2 | agent | COMPLETE (commit 9e6a63d, CI run 48131287199 verde; ver Evidência T3) |
 | T4 | Comandos `firespecs metrics` (M-T4) | AC-T4.1–4 | T1, T2, T3 | agent | COMPLETE (commit 34645e6, CI run 48132944693 verde; ver Evidência T4) |
 | T5 | Métricas no painel Plans com seta para recolher (M-T5) | AC-T5.1–4 | T1 | agent | COMPLETE (commit 36dc75c, CI run 48137765557 verde; ver Evidência T5) |
-| T6 | Métricas da Fase 1 como demonstração (M-T6) | AC-T6.1–2 | T4, T5 | agent | TO-DO |
+| T6 | Métricas da Fase 1 como demonstração (M-T6) | AC-T6.1–2 | T4, T5 | agent | IN PROGRESS |
+
+## Métricas
+
+| # | Tempo | Tokens | Custo (USD) | Commit |
+| --- | --- | --- | --- | --- |
+| T1 | 0h 10m 34s | 5.012.283 | ~$2.01 | 183c0b4 |
+| T2 | 0h 05m 15s | 3.241.222 | ~$1.20 | bec59c2 |
+| T3 | 0h 04m 21s | 3.392.906 | ~$2.44 | 9e6a63d |
+| T4 | 0h 04m 14s | 2.679.636 | ~$1.40 | 34645e6 |
+| T5 | 0h 21m 04s | 15.815.995 | ~$4.85 | 36dc75c |
 
 ## T1 · Seção `## Métricas` no plano
 

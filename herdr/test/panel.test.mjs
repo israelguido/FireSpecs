@@ -64,15 +64,20 @@ try {
     const plan = { ...parsePlan(PLAN, "p"), key: "K" };
     const view = Object.create(Plans.prototype);
     view.metricsOpen = {};
+    view.open = {};
     const cx = { notify() {} };
     const shown = () => plan.tickets.filter((t) => t.metrics).map((t) => view.ticketMetricsOpen(plan, t.id));
     assert.deepEqual(shown(), [true, true]);
     view.toggleTicketMetrics(plan, "T1", cx);
     assert.deepEqual(shown(), [false, true]);
-    view.togglePlanMetrics(plan, cx);           // some open: fold all
+    view.togglePlanMetrics(plan, true, cx);     // some open: fold all
     assert.deepEqual(shown(), [false, false]);
-    view.togglePlanMetrics(plan, cx);           // none open: show all
+    view.togglePlanMetrics(plan, true, cx);     // none open: show all
     assert.deepEqual(shown(), [true, true]);
+    view.togglePlanMetrics(plan, false, cx);    // folded card: open it and show all, never fold
+    assert.deepEqual(shown(), [true, true]);
+    assert.equal(view.open.K, true);
+    assert.equal(JSON.parse(localStorage.getItem("open")).K, true);
     view.toggleTicketMetrics(plan, "T2", cx);
     const reloaded = Object.create(Plans.prototype);
     reloaded.metricsOpen = JSON.parse(localStorage.getItem("metrics"));
