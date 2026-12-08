@@ -37,4 +37,4 @@ A [Fase 1](../plans/firespecs-phase-1-foundation.plan.md) terminou em 2026-12-08
 
 ## Próximo: Fase 2
 
-O plano da Fase 2 (`docs/plans/firespecs-phase-2-execution-loop.plan.md`) aguarda aprovação. Ele traz `firespecs run T<n>` com a engine mock, quality gate, histórico em SQLite e `firespecs status`. Com ele, o FireSpecs passa a atualizar a tabela de tickets sozinho.
+O plano da Fase 2 (`docs/plans/firespecs-phase-2-execution-loop.plan.md`) foi aprovado em 2026-12-08; nenhum ticket começou. Ele traz `firespecs run T<n>` com a engine mock, quality gate, histórico em SQLite e `firespecs status`. Com ele, o FireSpecs passa a atualizar a tabela de tickets sozinho.

@@ -2,7 +2,7 @@
 
 O painel Plans é um mod do Herdr que mostra os planos de `docs/plans/*.plan.md` do repositório da space ativa: status, barra de progresso, tickets e os agentes trabalhando neles. O FireSpecs escreve os planos nesse formato; o painel só lê.
 
-> **Situação em 2026-12-08:** o mod Plans não está instalado no Herdr desta máquina (`~/.config/herdr-app/mods` não tem `plans`). A origem do mod, [FBisca/herdr-app-mods](https://github.com/FBisca/herdr-app-mods/tree/main/plans), foi arquivada em 2026-11-12 e não documenta a instalação. Os passos abaixo vêm da [receita do mod](https://github.com/FBisca/herdr-app-mods/blob/main/plans/RECIPE.md).
+> **Nesta máquina (2026-12-08):** o mod está instalado no layout `mine-plans`, uma cópia do layout `mine` com o painel Plans e um botão **Plans** na barra de abas (mod `sheet-tabs-plans`). Para voltar ao layout anterior: `herdr-app do layout.switch --name mine`. A origem do mod, [FBisca/herdr-app-mods](https://github.com/FBisca/herdr-app-mods/tree/main/plans), foi arquivada em 2026-11-12; os passos abaixo vêm da [receita do mod](https://github.com/FBisca/herdr-app-mods/blob/main/plans/RECIPE.md).
 
 ## Instalar
 

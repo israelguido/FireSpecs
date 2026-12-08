@@ -14,7 +14,7 @@
 [![Lint: clippy](https://img.shields.io/badge/lint-clippy%20--D%20warnings-informational.svg)](.github/workflows/ci.yml)
 [![Offline tests](https://img.shields.io/badge/tests-offline%2C%20no%20API%20keys-success.svg)](tests)
 [![Phase](https://img.shields.io/badge/fase%201-completa-success.svg)](docs/plans/firespecs-phase-1-foundation.plan.md)
-[![Phase 2](https://img.shields.io/badge/fase%202-aguardando%20aprova%C3%A7%C3%A3o-yellow.svg)](docs/plans/firespecs-phase-2-execution-loop.plan.md)
+[![Phase 2](https://img.shields.io/badge/fase%202-aprovada%200%2F6-blue.svg)](docs/plans/firespecs-phase-2-execution-loop.plan.md)
 
 </div>
 
