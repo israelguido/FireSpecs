@@ -25,6 +25,39 @@ pub enum Command {
     /// Act on a plan in docs/plans/.
     #[command(subcommand)]
     Plan(PlanCommand),
+    /// Queue a plan's tickets for execution (its `## Fila` section).
+    #[command(subcommand)]
+    Ticket(TicketCommand),
+}
+
+/// `firespecs ticket` subcommands. None of them commits.
+#[derive(Debug, Clone, PartialEq, Eq, Subcommand)]
+pub enum TicketCommand {
+    /// Approve a TO-DO or BLOCKED ticket of an APPROVED plan: it joins the end
+    /// of the queue (or goes just before the first queued ticket it blocks).
+    Approve {
+        /// Plan file, e.g. docs/plans/my-feature.plan.md.
+        file: PathBuf,
+        /// Ticket id, e.g. T3.
+        ticket: String,
+    },
+    /// Move a queued ticket to another position (from 1).
+    Move {
+        /// Plan file, e.g. docs/plans/my-feature.plan.md.
+        file: PathBuf,
+        /// Ticket id, e.g. T3.
+        ticket: String,
+        /// New position in the queue, from 1.
+        #[arg(long)]
+        to: usize,
+    },
+    /// Take a ticket out of the queue.
+    Unapprove {
+        /// Plan file, e.g. docs/plans/my-feature.plan.md.
+        file: PathBuf,
+        /// Ticket id, e.g. T3.
+        ticket: String,
+    },
 }
 
 /// `firespecs plan` subcommands.

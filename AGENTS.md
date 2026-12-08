@@ -12,6 +12,7 @@ Antes de editar:
 ## Escopo e ordem de execução
 
 - Trabalhe apenas nos tickets explicitamente atribuídos pelo usuário ou pelo coordenador dentro do escopo aprovado. Um plano visível no Herdr, ou um ticket liberado por dependência, não é autorização para começar. Não abra novos agentes nem avance para o próximo ticket por conta própria.
+- **Fila de execução (`## Fila`).** Um plano `APPROVED` pode ter uma seção `## Fila`, gravada por `firespecs ticket approve`, `move` e `unapprove` (ou pelos botões do painel). Ticket na fila conta como ticket atribuído pelo usuário. Comece só o **primeiro da fila cujos bloqueadores (`Blocked by`) estão `COMPLETE`**, e nenhum outro. Ao começar, rode `firespecs ticket unapprove <plano> <T#>` para tirá-lo da fila e marque-o `IN PROGRESS` na tabela. Um ticket por vez: o seguinte da fila só começa depois que o atual for entregue. Sem `## Fila`, vale a atribuição por mensagem. Não reordene nem edite a fila por conta própria.
 - Na Fase 1: **T1** prepara crate, CLI e erros; **T2** implementa TOML tipado e `init`; **T3** implementa `doctor` e fixtures; **T4** configura o CI. T1 vem antes de T2 e T4; T2 vem antes de T3.
 - T4 pode rodar em paralelo com T2 ou T3 após T1, desde que o coordenador tenha separado os arquivos. Use branch/worktree por agente quando houver trabalho paralelo. Combine quem possui arquivos compartilhados, especialmente `Cargo.toml`, `Cargo.lock` e o plano.
 - A Fase 1 não inclui SQLite, adaptadores reais de IA, execução de agentes, orquestração ou dashboard próprio.

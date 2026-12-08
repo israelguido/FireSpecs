@@ -36,6 +36,9 @@ FireSpecs é uma CLI em Rust que transforma planos em Markdown em trabalho rastr
 | --- | --- | --- |
 | `firespecs init` | Cria `firespecs.toml` e os modelos de spec em `.spec/init/`, sem sobrescrever nada | ✅ |
 | `firespecs doctor` | Verifica diretório, Git, worktree, engine, credenciais e comando de testes | ✅ |
+| `firespecs metrics start\|stop\|record\|show` | Mede tempo, tokens e custo estimado de cada ticket e grava em `## Métricas` no plano | ✅ |
+| `firespecs plan approve <plano>` | Aprova um plano `AWAITING APPROVAL` (só a linha `Status:` muda; sem commit) | ✅ |
+| `firespecs ticket approve\|move\|unapprove <plano> <T#>` | Põe tickets na fila de execução (`## Fila`), reordena com `move --to <n>` e tira da fila, sem passar à frente de um bloqueador; sem commit | ✅ |
 | `firespecs run T<n>` | Executa um ticket com a engine mock e grava a evidência no plano | Fase 2 |
 | `firespecs status` | Mostra o progresso do plano no terminal | Fase 2 |
 

@@ -11,11 +11,12 @@ pub mod metrics;
 pub mod plan;
 pub mod plan_metrics;
 pub mod pricing;
+pub mod queue;
 pub mod usage;
 
 use std::path::Path;
 
-pub use cli::{Cli, Command, MetricsCommand, PlanCommand};
+pub use cli::{Cli, Command, MetricsCommand, PlanCommand, TicketCommand};
 pub use config::Config;
 pub use error::{Error, ExitCode, Result};
 
@@ -35,5 +36,16 @@ pub fn run(command: Command, root: &Path) -> Result<()> {
         Command::Doctor => doctor::run(root, doctor::current_path().as_deref()),
         Command::Metrics(cmd) => metrics::run(cmd, root, &metrics::Env::from_process()),
         Command::Plan(PlanCommand::Approve { file }) => plan::run_approve(root, &file),
+        Command::Ticket(cmd) => match cmd {
+            TicketCommand::Approve { file, ticket } => {
+                queue::run(root, &file, &ticket, queue::Action::Approve)
+            }
+            TicketCommand::Move { file, ticket, to } => {
+                queue::run(root, &file, &ticket, queue::Action::Move(to))
+            }
+            TicketCommand::Unapprove { file, ticket } => {
+                queue::run(root, &file, &ticket, queue::Action::Unapprove)
+            }
+        },
     }
 }

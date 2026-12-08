@@ -176,6 +176,15 @@ try {
       "typing would answer its dialog");
   });
 
+  test("a ## Fila section (firespecs ticket approve) does not change what the panel reads", () => {
+    const plain = parsePlan(PLAN, "x.plan.md");
+    const queued = PLAN.replace(/(\| T\d+ [^\n]*\n)(\n## )/, "$1\n## Fila\n\n1. T2 — aprovado 2026-12-08\n$2");
+    assert.notEqual(queued, PLAN);
+    const withFila = parsePlan(queued, "x.plan.md");
+    const view = (p) => JSON.stringify([p.title, p.status, p.tickets.map((t) => [t.id, t.state, t.status])]);
+    assert.equal(view(withFila), view(plain));
+  });
+
   test("every plan in docs/plans parses", () => {
     for (const f of ["firespecs-phase-1-foundation", "firespecs-ticket-metrics", "firespecs-herdr-approve-button"]) {
       const p = parsePlan(readFileSync(join(repo, "docs/plans", `${f}.plan.md`), "utf8"), f);

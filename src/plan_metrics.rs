@@ -24,7 +24,7 @@ pub const HEADING: &str = "## Métricas";
 /// Column names, in order.
 pub const COLUMNS: [&str; 5] = ["#", "Tempo", "Tokens", "Custo (USD)", "Commit"];
 
-const TICKETS_HEADING: &str = "## Tickets";
+pub(crate) const TICKETS_HEADING: &str = "## Tickets";
 
 /// Elapsed wall-clock time, shown as `Xh MMm SSs`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -238,55 +238,55 @@ fn read_plan(path: &Path) -> Result<String> {
 
 /// The plan split into lines that keep their endings, so joining them gives
 /// back the exact input.
-struct Lines<'a> {
+pub(crate) struct Lines<'a> {
     parts: Vec<&'a str>,
 }
 
 impl<'a> Lines<'a> {
-    fn new(text: &'a str) -> Self {
+    pub(crate) fn new(text: &'a str) -> Self {
         Self {
             parts: text.split_inclusive('\n').collect(),
         }
     }
 
-    fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.parts.len()
     }
 
     /// Line content without its ending.
-    fn content(&self, i: usize) -> &'a str {
+    pub(crate) fn content(&self, i: usize) -> &'a str {
         let p = self.parts[i];
         p.strip_suffix('\n')
             .map(|p| p.strip_suffix('\r').unwrap_or(p))
             .unwrap_or(p)
     }
 
-    fn ending(&self, i: usize) -> &'a str {
+    pub(crate) fn ending(&self, i: usize) -> &'a str {
         &self.parts[i][self.content(i).len()..]
     }
 
     /// Line ending used by the file: CRLF when its first line ends so.
-    fn eol(&self) -> &'static str {
+    pub(crate) fn eol(&self) -> &'static str {
         match self.parts.first() {
             Some(p) if p.ends_with("\r\n") => "\r\n",
             _ => "\n",
         }
     }
 
-    fn ends_with_newline(&self) -> bool {
+    pub(crate) fn ends_with_newline(&self) -> bool {
         self.parts.last().is_none_or(|p| p.ends_with('\n'))
     }
 
-    fn clone_parts(&self) -> Vec<String> {
+    pub(crate) fn clone_parts(&self) -> Vec<String> {
         self.parts.iter().map(|p| (*p).to_owned()).collect()
     }
 
-    fn heading(&self, name: &str) -> Option<usize> {
+    pub(crate) fn heading(&self, name: &str) -> Option<usize> {
         (0..self.len()).find(|&i| self.content(i).trim_end() == name)
     }
 
     /// Index of the next `## ` heading after `from`, or the end.
-    fn section_end(&self, from: usize) -> usize {
+    pub(crate) fn section_end(&self, from: usize) -> usize {
         (from + 1..self.len())
             .find(|&i| self.content(i).starts_with("## "))
             .unwrap_or(self.len())
@@ -312,7 +312,7 @@ fn ticket_number(id: &str) -> u64 {
     id.trim_start_matches('T').parse().unwrap_or(u64::MAX)
 }
 
-fn is_ticket_id(s: &str) -> bool {
+pub(crate) fn is_ticket_id(s: &str) -> bool {
     s.strip_prefix('T').is_some_and(all_digits)
 }
 
@@ -328,11 +328,13 @@ fn ticket_ids(lines: &Lines, origin: &str) -> Result<Vec<String>> {
         .collect())
 }
 
-/// A row of the `## Tickets` table: its id and its `Status` cell.
+/// A row of the `## Tickets` table: its id, its `Status` cell and the ticket
+/// ids its `Blocked by` cell names (empty when the table has no such column).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ticket {
     pub id: String,
     pub status: String,
+    pub blocked_by: Vec<String>,
 }
 
 impl Ticket {
@@ -340,6 +342,19 @@ impl Ticket {
     pub fn in_progress(&self) -> bool {
         self.status.starts_with("IN PROGRESS")
     }
+
+    /// Whether the status cell starts with `COMPLETE`.
+    pub fn complete(&self) -> bool {
+        self.status.starts_with("COMPLETE")
+    }
+}
+
+/// The ticket ids (`T3`) named in a `Blocked by` cell such as `T2, T4` or `—`.
+fn blocker_ids(cell: &str) -> Vec<String> {
+    cell.split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| is_ticket_id(w))
+        .map(str::to_owned)
+        .collect()
 }
 
 /// Tickets of the plan, in table order.
@@ -361,6 +376,7 @@ fn ticket_rows(lines: &Lines, origin: &str) -> Result<Vec<Ticket>> {
     let end = lines.section_end(start);
     let mut rows = Vec::new();
     let mut seen_header = false;
+    let mut blocked_col = None;
     for i in start + 1..end {
         let line = lines.content(i);
         if !is_table_line(line) {
@@ -373,9 +389,20 @@ fn ticket_rows(lines: &Lines, origin: &str) -> Result<Vec<Ticket>> {
         let first = row.first().cloned().unwrap_or_default();
         if !seen_header {
             seen_header = true;
+            blocked_col = row
+                .iter()
+                .position(|c| c.eq_ignore_ascii_case("Blocked by"));
         } else if is_ticket_id(&first) {
             let status = row.last().cloned().unwrap_or_default();
-            rows.push(Ticket { id: first, status });
+            let blocked_by = blocked_col
+                .and_then(|c| row.get(c))
+                .map(|c| blocker_ids(c))
+                .unwrap_or_default();
+            rows.push(Ticket {
+                id: first,
+                status,
+                blocked_by,
+            });
         }
     }
     Ok(rows)
@@ -487,7 +514,11 @@ fn insert_section(lines: &Lines, origin: &str, row_line: &str, eol: &str) -> Res
     let start = lines
         .heading(TICKETS_HEADING)
         .ok_or_else(|| Error::Usage(format!("{origin}: no {TICKETS_HEADING} section")))?;
-    let at = lines.section_end(start);
+    let mut at = lines.section_end(start);
+    // The queue (`## Fila`) sits right after the tickets; the metrics come after it.
+    if at < lines.len() && lines.content(at).trim_end() == crate::queue::HEADING {
+        at = lines.section_end(at);
+    }
     let header = format!("| {} |", COLUMNS.join(" | "));
     let sep = format!("|{}", " --- |".repeat(COLUMNS.len()));
     let mut out = lines.clone_parts();
