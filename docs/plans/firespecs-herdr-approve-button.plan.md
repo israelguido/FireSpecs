@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Botão de aprovar no painel Plans
 
-Status: APPROVED 2026-12-08 (T1 a T4 completos, T5 iniciado; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4, T5 e T6 aprovados em 2026-12-08, T7 aguarda aprovação)
+Status: APPROVED 2026-12-08 (T1 a T5 completos; T4 a T7 acrescentados em 2026-12-08 a pedido do usuário; T4, T5 e T6 aprovados em 2026-12-08, T7 aguarda aprovação)
 Slug: `firespecs-herdr-approve-button`
 
 ## Objetivo
@@ -34,7 +34,7 @@ apertar Enter (`hc send <terminal> <texto>`).
 | T2 | Botão de aprovar com confirmação no painel (A-T2) | AC-T2.1–4 | T1 | agent | COMPLETE (commit e232178, CI run 48147889404 verde; ver Evidência T2) |
 | T3 | Modo "enviar ao agente" (A-T3) | AC-T3.1–3 | T2 | agent | COMPLETE (commit ec2dcf9, CI run 48153895559 verde; ver Evidência T3) |
 | T4 | Aprovação por ticket e fila de execução: `firespecs ticket approve`, `move` e `unapprove` (A-T4) | AC-T4.1–5 | T1 | agent | COMPLETE (commit 867507a, CI run 48161294130 verde; ver Evidência T4) |
-| T5 | Botão de aprovar por ticket e reordenação da fila no painel (A-T5) | AC-T5.1–4 | T2, T4 | agent | IN PROGRESS |
+| T5 | Botão de aprovar por ticket e reordenação da fila no painel (A-T5) | AC-T5.1–4 | T2, T4 | agent | COMPLETE (commit 6212ee3, CI run 48165435390 verde; ver Evidência T5) |
 | T6 | Comando `firespecs plan delete` (A-T6) | AC-T6.1–4 | — | agent | TO-DO |
 | T7 | Botão de lixeira para apagar o plano no painel (A-T7) | AC-T7.1–4 | T2, T6 | agent | TO-DO |
 
@@ -113,6 +113,16 @@ apertar Enter (`hc send <terminal> <texto>`).
 - **AC-T5.2**: Tickets na fila mostram a posição (`#1`, `#2`…) e os botões ↑, ↓ e ✕. ↑ e ↓ rodam `firespecs ticket move`. ✕ pede confirmação e roda `firespecs ticket unapprove`. A primeira posição não mostra ↑ e a última não mostra ↓.
 - **AC-T5.3**: A fila e os botões se atualizam pela releitura do painel (em até 20 s, ou na hora pelo ↻). Quando o comando recusa (por exemplo, ao passar à frente de um bloqueador), a fila não muda e o cartão mostra o motivo numa linha, como no AC-T2.3 revisado.
 - **AC-T5.4**: `herdr-app check` passa. Evidência por capturas (`herdr-app shot`): botão no ticket, confirmação, ticket na fila com posição, reordenação com ↑/↓ e recusa por dependência.
+
+### Evidência T5 (2026-12-08)
+
+- Janela: do pedido do usuário (2026-12-08T21:07:50Z, conferido no log) ao commit `6212ee3` (21:27:36Z).
+- AC-T5.1 — ok: `ticketControls`, `queueable` e `confirmBox` em `herdr/mods/firespecs-plans/main.js`. Tickets `TO-DO` e `BLOCKED` fora da fila mostram "Aprovar" ([1-botao-aprovar-no-ticket.png](../evidence/ticket-approve-t5/1-botao-aprovar-no-ticket.png)), com a confirmação "Aprovar T4? ✓ ✕" ([2-confirmacao-aprovar-ticket.png](../evidence/ticket-approve-t5/2-confirmacao-aprovar-ticket.png)). ✕, Esc e 5 s cancelam e o ✓ ignora clique duplo: é o mesmo `confirmBox` do selo do plano. `IN PROGRESS`, `COMPLETE` e planos que não são `APPROVED` não têm o botão (teste "the queue is read in order…"). O comando roda em segundo plano, como no T2 revisado.
+- AC-T5.2 — ok: ticket na fila mostra `#n`, ↑, ↓ e ✕ ([3-fila-com-posicoes.png](../evidence/ticket-approve-t5/3-fila-com-posicoes.png)). O primeiro não tem ↑ e o último não tem ↓ (`queueSpot`). ✕ confirma com "Tirar T4 da fila? ✓ ✕" ([5-confirmacao-tirar-da-fila.png](../evidence/ticket-approve-t5/5-confirmacao-tirar-da-fila.png)) e roda `unapprove`. Depois de reaprovado, o T4 voltou ao fim, como #3 ([6-fila-depois-de-reaprovar.png](../evidence/ticket-approve-t5/6-fila-depois-de-reaprovar.png)).
+- AC-T5.3 — ok: a fila se atualiza pela releitura do plano. Recusa por dependência: no primeiro teste, um ↓ no T2 passaria o T2 para depois do T3, que depende dele. O `firespecs` recusou, a fila não mudou e o cartão mostrou o motivo, em inglês e cortado. A pedido do teste, mudou: a seta que quebraria a dependência fica apagada e só explica, em português e em linha inteira ([4-recusa-por-dependencia.png](../evidence/ticket-approve-t5/4-recusa-por-dependencia.png)). Uma recusa vinda do comando, se ainda ocorrer, é traduzida por `queueRefusal`.
+- AC-T5.4 — ok: `herdr-app check` → passed. Capturas 1 a 6 acima, de um plano de demonstração (`zz-demo-fila`) apagado depois, sem commit. O usuário confirmou no painel cada passo: aprovar T3, T2 e T4 (o T2 entrou antes do T3), subir e descer, seta apagada, tirar e reaprovar.
+- Testes: `node herdr/test/panel.test.mjs` → 14 passed, incluindo os botões rodando `firespecs ticket approve`, `move` e `unapprove` contra o binário real, com a recusa por dependência. `cargo fmt --check`, `clippy -D warnings` → 0; `cargo test` → 103 passed.
+- CI: run [48165435390](https://github.com/israelguido/FireSpecs/actions/runs/48165435390), `headSha 6212ee3ea899bffd0c20a137beba6a364588f0d9`, `conclusion: success`, 103 testes Rust e `14 passed` no painel.
 
 ## T6 · `firespecs plan delete`
 
