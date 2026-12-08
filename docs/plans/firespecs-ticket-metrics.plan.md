@@ -1,6 +1,6 @@
 # Plan: FireSpecs — Métricas por ticket
 
-Status: APPROVED 2026-12-08 (T1, T2 e T3 completos, T4 iniciado)
+Status: APPROVED 2026-12-08 (T1 a T4 completos)
 Slug: `firespecs-ticket-metrics`
 
 ## Objetivo
@@ -25,7 +25,7 @@ escrita e leitura de cache). Assim as métricas funcionam já agora, sem `firesp
 | T1 | Seção `## Métricas` no plano: leitura e escrita (M-T1) | AC-T1.1–3 | — | agent | COMPLETE (commit 183c0b4, CI run 48127422454 verde; ver Evidência T1) |
 | T2 | Coleta de tokens dos logs do Claude Code (M-T2) | AC-T2.1–4 | — | agent | COMPLETE (commit bec59c2, CI run 48129255562 verde; ver Evidência T2) |
 | T3 | Tabela de preços e estimativa em USD (M-T3) | AC-T3.1–3 | T2 | agent | COMPLETE (commit 9e6a63d, CI run 48131287199 verde; ver Evidência T3) |
-| T4 | Comandos `firespecs metrics` (M-T4) | AC-T4.1–4 | T1, T2, T3 | agent | IN PROGRESS |
+| T4 | Comandos `firespecs metrics` (M-T4) | AC-T4.1–4 | T1, T2, T3 | agent | COMPLETE (commit 34645e6, CI run 48132944693 verde; ver Evidência T4) |
 | T5 | Métricas no painel Plans com seta para recolher (M-T5) | AC-T5.1–4 | T1 | agent | TO-DO |
 | T6 | Métricas da Fase 1 como demonstração (M-T6) | AC-T6.1–2 | T4, T5 | agent | TO-DO |
 
@@ -86,6 +86,17 @@ escrita e leitura de cache). Assim as métricas funcionam já agora, sem `firesp
 - **AC-T4.2**: `firespecs metrics record T<n> --from <ISO> --to <ISO> [--commit <hash>]` grava métricas de uma janela informada, para tickets já concluídos. `firespecs metrics show [--plan]` imprime a tabela com o total do plano.
 - **AC-T4.3**: O plano vem de `--plan <arquivo>`. Sem a opção, usa o plano `APPROVED` em `docs/plans/` que tem um ticket `IN PROGRESS`; se não houver exatamente um, retorna 2 e lista os candidatos (mesma regra do AC-T1.2 da Fase 2). `stop` sem `start` correspondente retorna 3 e sugere `record`.
 - **AC-T4.4**: Testes de ponta a ponta com repositório temporário, logs sintéticos e preços de teste cobrem `start`/`stop`, `record`, `show` e os erros. O tempo é medido pelo relógio do sistema e mostrado como `Xh MMm SSs`.
+
+### Evidência T4 (2026-12-08, rustc/cargo 1.98.1)
+
+- Período de trabalho: 2026-12-08T18:36:55Z a 2026-12-08T18:40:04Z (para o T6).
+- AC-T4.1 — ok: `firespecs metrics start T<n>` grava `{plano, ticket, início}` em `.firespecs/metrics.json` e cria `.firespecs/.gitignore` com `*`. `stop` fecha a janela, coleta os tokens (T2), estima o custo (T3), pega o commit de `HEAD` ou de `--commit` e grava a linha (T1). A janela só sai do estado depois que a linha foi gravada. Teste `start_then_stop_writes_the_row_with_time_tokens_cost_and_commit`: janela de 1h 02m 03s; mensagens antes e depois da janela e uma duplicada ficam de fora; resultado `| T2 | 1h 02m 03s | 1.500.000 | ~$2.00 | <HEAD> |`; `git status` limpo. Também `starting_twice_keeps_the_first_start`.
+- AC-T4.2 — ok: `record` com `--from`/`--to` (e `--commit` opcional; sem ele, usa `HEAD`) em `record_writes_a_past_window_with_the_given_commit` e `record_defaults_to_head_and_rejects_bad_windows`. `show` imprime a tabela com uma linha `Total` (tempo, tokens e custo somados; custo `?` se alguma linha for `?`) e avisa que o custo é estimativa: `show_prints_rows_and_the_plan_total` e `show_total_is_unknown_when_any_cost_is_unknown`.
+- AC-T4.3 — ok: sem `--plan`, só entra plano `APPROVED` com ticket `IN PROGRESS`. Com zero ou mais de um, retorna 2 e lista os planos (com os tickets em andamento): `without_plan_option_zero_or_several_candidates_exit_2_with_the_list`. `stop` sem `start` retorna 3 e sugere `firespecs metrics record`: `stop_without_start_exits_3_and_suggests_record`. Outros erros: ticket inválido ou fora da tabela → 2; sem commit `HEAD` e sem `--commit` → 3; config inválida → 2; modelo sem preço → custo `?` com aviso e código 0.
+- AC-T4.4 — ok: 14 testes em `tests/metrics.rs` com repositório git temporário, logs sintéticos e preços de teste (`CLAUDE_CONFIG_DIR` e `HOME` apontam para o diretório temporário; nenhum log real é lido). O tempo vem do relógio do sistema (`binary_start_and_stop_use_the_system_clock` roda o binário de verdade), sempre em `Xh MMm SSs`. `timestamps_format_back_to_rfc3339_utc` cobre o novo `usage::format_timestamp`.
+- Conferência no repositório real, só leitura: `firespecs metrics show` escolheu sozinho `docs/plans/firespecs-ticket-metrics.plan.md`, o único `APPROVED` com ticket `IN PROGRESS`, e respondeu `no ## Métricas section yet`, código 0, sem gravar nada.
+- Comandos: `cargo check --all-targets` → 0; `cargo fmt --all -- --check` → 0; `cargo clippy --all-targets -- -D warnings` → 0; `cargo test` → 84 passed, 0 failed (cli 6, config 7, doctor 9, init 5, metrics 14, plan_metrics 16, pricing 13, usage 14).
+- CI: run [48132944693](https://github.com/israelguido/FireSpecs/actions/runs/48132944693), `headSha 34645e6f5a46c7a6847e33201e1492d439e555dc`, `conclusion: success`, mesmos 84 testes no log.
 
 ## T5 · Métricas no painel Plans
 
