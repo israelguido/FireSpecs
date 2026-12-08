@@ -1,6 +1,6 @@
 # Plan: FireSpecs Fase 1 — Foundation
 
-Status: APPROVED 2026-12-08 (T1, T2 e T3 autorizados)
+Status: APPROVED 2026-12-08 (T1–T4 autorizados)
 Slug: `firespecs-phase-1-foundation`
 
 ## Objetivo
@@ -17,7 +17,7 @@ Plans do Herdr. O plano está aguardando aprovação para implementar; este arqu
 | T1 | Base Rust, CLI e tipos de erro (F1-T1) | AC-T1.1–3 | — | agent | COMPLETE (commit 5f01c46; check/fmt/clippy ok, cargo test 8/8; ver Evidência T1) |
 | T2 | Configuração TOML tipada e init sem sobrescrever (F1-T2) | AC-T2.1–3 | T1 | agent | COMPLETE (check/fmt/clippy ok, cargo test 20/20; ver Evidência T2) |
 | T3 | Doctor e testes com fixtures (F1-T3) | AC-T3.1–3 | T2 | agent | COMPLETE (check/fmt/clippy ok, cargo test 27/27; ver Evidência T3) |
-| T4 | CI com fmt, clippy e cargo test (F1-T4) | AC-T4.1–2 | T1 | agent | TO-DO |
+| T4 | CI com fmt, clippy e cargo test (F1-T4) | AC-T4.1–2 | T1 | agent | IN PROGRESS |
 
 ## T1 · Base Rust, CLI e tipos de erro
 
