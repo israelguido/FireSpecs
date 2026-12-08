@@ -1,8 +1,10 @@
 //! Typed `firespecs.toml` configuration.
 
+use std::collections::BTreeMap;
+use std::fmt;
 use std::path::Path;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::error::{Error, Result};
 
@@ -24,6 +26,9 @@ pub struct Config {
     pub tests: TestsConfig,
     pub git: GitConfig,
     pub metrics: MetricsConfig,
+    /// `[pricing."<model>"]` tables. They replace the built-in price of that
+    /// model (see `crate::pricing`) or add a model it does not know.
+    pub pricing: BTreeMap<String, ModelPrice>,
 }
 
 /// `[project]` section.
@@ -96,6 +101,82 @@ pub struct MetricsConfig {
     /// besides `CLAUDE_CONFIG_DIR` (or `~/.claude`). `~` expands to the home
     /// directory.
     pub claude_dirs: Vec<String>,
+}
+
+/// Prices of one model, in USD per million tokens. All five are required.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelPrice {
+    pub input: Price,
+    pub output: Price,
+    pub cache_write_5m: Price,
+    pub cache_write_1h: Price,
+    pub cache_read: Price,
+}
+
+/// A price in USD per million tokens, kept as whole micro-dollars so cost
+/// math is exact. Written in TOML as a number: `4`, `0.2`, `12.50`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Price(u64);
+
+impl Price {
+    /// Price from micro-dollars per million tokens.
+    pub const fn from_micros(micros: u64) -> Self {
+        Price(micros)
+    }
+
+    /// Price from USD per million tokens. `None` if negative, not finite or
+    /// absurdly large.
+    pub fn from_usd(usd: f64) -> Option<Self> {
+        if !usd.is_finite() || usd < 0.0 || usd > 1_000_000.0 {
+            return None;
+        }
+        Some(Price((usd * 1_000_000.0).round() as u64))
+    }
+
+    /// Micro-dollars per million tokens.
+    pub const fn micros(self) -> u64 {
+        self.0
+    }
+}
+
+impl fmt::Display for Price {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0 as f64 / 1_000_000.0)
+    }
+}
+
+impl Serialize for Price {
+    fn serialize<S: Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
+        s.serialize_f64(self.0 as f64 / 1_000_000.0)
+    }
+}
+
+impl<'de> Deserialize<'de> for Price {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
+        struct Usd;
+        impl serde::de::Visitor<'_> for Usd {
+            type Value = f64;
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a number of USD per million tokens, such as 4 or 0.25")
+            }
+            fn visit_i64<E: serde::de::Error>(self, v: i64) -> std::result::Result<f64, E> {
+                Ok(v as f64)
+            }
+            fn visit_u64<E: serde::de::Error>(self, v: u64) -> std::result::Result<f64, E> {
+                Ok(v as f64)
+            }
+            fn visit_f64<E: serde::de::Error>(self, v: f64) -> std::result::Result<f64, E> {
+                Ok(v)
+            }
+        }
+        let usd = d.deserialize_any(Usd)?;
+        Price::from_usd(usd).ok_or_else(|| {
+            serde::de::Error::custom(format!(
+                "invalid price {usd}: expected USD per million tokens, from 0 to 1000000"
+            ))
+        })
+    }
 }
 
 impl Config {
